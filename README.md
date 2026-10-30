@@ -24,7 +24,7 @@ Pendiente.
 
 ### 4. Modeling
 
-Pendiente.
+- [Modelado](docs/modelado/modelado_completo.md) (resumen de resultados en [resumen_notebook.md](docs/modelado/resumen_notebook.md), código en [src/modelado](src/modelado))
 
 ### 5. Evaluation
 
