@@ -14,3 +14,9 @@ src/reports/**/*.toc
 src/reports/**/*.fls
 src/reports/**/*.fdb_latexmk
 src/reports/**/*.synctex.gz
+
+# Modelado: entorno virtual, cachés y pesos pesados (se documentan en docs/modelado/)
+.venv/
+__pycache__/
+.pytest_cache/
+modelado/artefactos/
