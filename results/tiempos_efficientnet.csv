@@ -1,0 +1,5 @@
+red,alto,ancho,n_etapas_cola,ms_inferencia,ms_paso_red_completa,ms_tronco,ms_paso_cola,carga_sistema_1min,hilos_torch
+efficientnet_b0,320,240,2,68.4,184.1,76.5,17.5,8.0,8
+efficientnet_b0,384,288,2,58.3,192.5,44.9,22.5,8.6,8
+efficientnet_b2,320,240,2,51.1,161.4,37.6,30.7,8.4,8
+efficientnet_b2,384,288,2,60.5,262.6,152.6,44.9,7.7,8

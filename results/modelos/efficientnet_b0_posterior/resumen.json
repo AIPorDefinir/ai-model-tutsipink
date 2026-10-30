@@ -1,0 +1,77 @@
+{
+  "modelo": "efficientnet_b0_posterior",
+  "descripcion": "Ajuste fino de efficientnet_b0.ra_in1k (últimas 2 etapas + cabeza), vistas: posterior, entrada 384x288; vaca = promedio de sus fotos.",
+  "foto_mae_media": 0.23948029049919467,
+  "foto_mae_std": 0.01915990474229764,
+  "foto_rmse_media": 0.28379732341923797,
+  "foto_rmse_std": 0.014235245116848334,
+  "foto_dentro_025_media": 56.7249004865104,
+  "foto_dentro_025_std": 9.20050713066635,
+  "foto_dentro_050_media": 93.9919652071355,
+  "foto_dentro_050_std": 2.3023557260094467,
+  "vaca_mae_media": 0.24557331279775302,
+  "vaca_mae_std": 0.029208372222908077,
+  "vaca_rmse_media": 0.29457907665555033,
+  "vaca_rmse_std": 0.0383907542037211,
+  "vaca_dentro_025_media": 59.1025641025641,
+  "vaca_dentro_025_std": 7.508487417613494,
+  "vaca_dentro_050_media": 91.58974358974358,
+  "vaca_dentro_050_std": 5.520715872741009,
+  "vaca_mae_eval_media": 0.23783612941693608,
+  "vaca_mae_eval_std": 0.026201626981408974,
+  "foto_n": 214,
+  "vaca_n": 59,
+  "hiperparametros": {
+    "red": "efficientnet_b0",
+    "vistas": "posterior",
+    "n_etapas": 2,
+    "tamano": [
+      384,
+      288
+    ],
+    "aumentos": 8,
+    "epocas_max": 40,
+    "paciencia": 10,
+    "lote": 32,
+    "lr_cola": 0.0003,
+    "lr_cabeza": 0.001,
+    "weight_decay": 0.05,
+    "huber_beta": 0.25,
+    "dropout": 0.3,
+    "peso": "vaca",
+    "variante": "b0_posterior"
+  },
+  "semilla": 2026,
+  "pliegues": {
+    "0": {
+      "pliegue_val": 1,
+      "mejor_epoca": 12,
+      "mae_vaca_val": 0.25762355318145147,
+      "segundos": 95
+    },
+    "1": {
+      "pliegue_val": 2,
+      "mejor_epoca": 12,
+      "mae_vaca_val": 0.23301407297452292,
+      "segundos": 95
+    },
+    "2": {
+      "pliegue_val": 3,
+      "mejor_epoca": 13,
+      "mae_vaca_val": 0.18655865556663934,
+      "segundos": 115
+    },
+    "3": {
+      "pliegue_val": 4,
+      "mejor_epoca": 4,
+      "mae_vaca_val": 0.19787477808339257,
+      "segundos": 80
+    },
+    "4": {
+      "pliegue_val": 0,
+      "mejor_epoca": 9,
+      "mae_vaca_val": 0.2724002302711845,
+      "segundos": 125
+    }
+  }
+}

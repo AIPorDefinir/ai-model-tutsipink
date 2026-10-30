@@ -1,0 +1,51 @@
+{
+  "modelo": "ridge_foto_efficientnet_b0_todas",
+  "descripcion": "Embeddings congelados de efficientnet_b0.ra_in1k + Ridge por foto, todas las vistas (con la vista como variable); vaca = promedio de sus fotos.",
+  "foto_mae_media": 0.28279484561312274,
+  "foto_mae_std": 0.058911685819668685,
+  "foto_rmse_media": 0.3412610096160451,
+  "foto_rmse_std": 0.06599643075843332,
+  "foto_dentro_025_media": 49.02046783625731,
+  "foto_dentro_025_std": 13.207306507373612,
+  "foto_dentro_050_media": 85.89181286549706,
+  "foto_dentro_050_std": 9.40571058857709,
+  "vaca_mae_media": 0.28021653134477853,
+  "vaca_mae_std": 0.058483143432845594,
+  "vaca_rmse_media": 0.32742196560954906,
+  "vaca_rmse_std": 0.06338729664826072,
+  "vaca_dentro_025_media": 51.42857142857143,
+  "vaca_dentro_025_std": 11.972475780188876,
+  "vaca_dentro_050_media": 84.94505494505495,
+  "vaca_dentro_050_std": 7.305833027953694,
+  "vaca_mae_eval_media": 0.2759649539702392,
+  "vaca_mae_eval_std": 0.04898642041577382,
+  "foto_n": 325,
+  "vaca_n": 66,
+  "hiperparametros": {
+    "0": {
+      "alpha": 3.1622776601683795,
+      "peso": "vaca",
+      "mae_vaca_interno": 0.269040693820357
+    },
+    "1": {
+      "alpha": 0.1,
+      "peso": "foto",
+      "mae_vaca_interno": 0.23933133340554
+    },
+    "2": {
+      "alpha": 10.0,
+      "peso": "vaca",
+      "mae_vaca_interno": 0.27973885884875394
+    },
+    "3": {
+      "alpha": 1000.0,
+      "peso": "foto",
+      "mae_vaca_interno": 0.3084313694165384
+    },
+    "4": {
+      "alpha": 10.0,
+      "peso": "vaca",
+      "mae_vaca_interno": 0.30331955324064486
+    }
+  }
+}

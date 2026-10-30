@@ -1,0 +1,37 @@
+{
+  "modelo": "ridge_vaca_efficientnet_b2",
+  "descripcion": "Embeddings congelados de efficientnet_b2.ra_in1k + Ridge a nivel vaca sobre el promedio de embeddings posteriores y laterales (fusión por embeddings).",
+  "vaca_mae_media": 0.3212157040596718,
+  "vaca_mae_std": 0.03146885918394353,
+  "vaca_rmse_media": 0.3732159605057762,
+  "vaca_rmse_std": 0.02210977535068486,
+  "vaca_dentro_025_media": 40.98901098901099,
+  "vaca_dentro_025_std": 9.091704963460684,
+  "vaca_dentro_050_media": 77.25274725274726,
+  "vaca_dentro_050_std": 5.489008239007551,
+  "vaca_mae_eval_media": 0.31686730869780205,
+  "vaca_mae_eval_std": 0.03887551438111656,
+  "vaca_n": 66,
+  "hiperparametros": {
+    "0": {
+      "alpha": 1000.0,
+      "mae_vaca_interno": 0.30293009235145113
+    },
+    "1": {
+      "alpha": 0.1,
+      "mae_vaca_interno": 0.3073521885110568
+    },
+    "2": {
+      "alpha": 0.1,
+      "mae_vaca_interno": 0.3241709237286339
+    },
+    "3": {
+      "alpha": 0.1,
+      "mae_vaca_interno": 0.2879649058332469
+    },
+    "4": {
+      "alpha": 100000.0,
+      "mae_vaca_interno": 0.33443291193110936
+    }
+  }
+}
