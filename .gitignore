@@ -14,3 +14,12 @@ src/reports/**/*.toc
 src/reports/**/*.fls
 src/reports/**/*.fdb_latexmk
 src/reports/**/*.synctex.gz
+
+# Credenciales: nunca se suben
+.env
+.env.*
+
+# Spark local
+spark-warehouse/
+metastore_db/
+derby.log
