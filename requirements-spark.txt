@@ -1,0 +1,12 @@
+# Entorno de entrenamiento con PySpark y TensorFlow en GPU (src/modelado_spark/).
+# Probado en WSL Ubuntu 24.04 con Python 3.12, Java 17 y una RTX 3050:
+#   uv venv --python 3.12 .venv && uv pip install -p .venv/bin/python -r requirements-spark.txt
+# Después: source scripts/pc/entorno.sh
+tensorflow[and-cuda]==2.21.0
+pyspark==4.3.0
+pyarrow
+pandas<3  # PySpark 4.3 todavía no soporta del todo pandas 3
+pillow
+boto3
+python-dotenv
+pytest
