@@ -20,3 +20,12 @@ src/reports/**/*.synctex.gz
 __pycache__/
 .pytest_cache/
 modelado/artefactos/
+
+# Llaves de AWS locales (nunca se suben)
+.env
+.env.*
+
+# Spark: salidas locales
+spark-warehouse/
+metastore_db/
+derby.log
