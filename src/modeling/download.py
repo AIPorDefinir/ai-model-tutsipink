@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from . import config
 
-DESTINO = config.DATA / "dataset_bcs"
+DESTINO = config.DATASET_LOCAL
 
 
 def cliente(servicio="s3"):

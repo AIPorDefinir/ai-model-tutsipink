@@ -28,10 +28,22 @@ src/reports/**/*.pdf
 # macOS
 .DS_Store
 
-# Modelado: entorno virtual, cachés y pesos de las redes
+# Modelado: entorno virtual, cachés, resultados y pesos de las redes
 .venv/
 __pycache__/
+.pytest_cache/
 artifacts/
+results/
+# Formatos que pueden llevar datos, etiquetas, predicciones, embeddings o pesos: nunca se suben
+*.parquet
+*.csv
+*.npy
+*.npz
+*.pt
+*.pth
+*.keras
+*.h5
+*.ckpt
 
 # Credenciales: nunca se suben
 .env

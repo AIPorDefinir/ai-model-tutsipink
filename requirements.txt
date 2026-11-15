@@ -1,8 +1,16 @@
-# Modelado con PySpark y TensorFlow en GPU (src/modeling/). Python 3.12 y Java 17.
-tensorflow[and-cuda]==2.21.0
+# Modelado (src/modeling/). Python 3.12; Java 17 para PySpark; GPU para segmentación, redes y extractores.
 pyspark==4.3.0
 pyarrow
 pandas<3
+numpy
+scipy
 pillow
+pyyaml
 boto3
 python-dotenv
+# Segmentación, Modelo 1 (CNN propia) y extractor del Modelo 2 (ConvNeXt-Tiny)
+tensorflow[and-cuda]==2.21.0
+# Modelo 3 (EVA02 ajuste fino) y extractor de los Modelos 4 y 5 (ResNet-50 preentrenada en vacas)
+torch
+torchvision
+timm
