@@ -1,0 +1,8 @@
+# Pruebas unitarias con datos sintéticos (CPU, sin GPU). Las pruebas de Spark se saltan si no hay pyspark + Java.
+pytest
+numpy
+pandas<3
+scipy
+pyyaml
+pillow
+pyarrow
