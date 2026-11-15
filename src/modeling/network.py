@@ -7,7 +7,7 @@ import numpy as np
 from . import config
 
 
-def configurar_gpu(precision="float32"):
+def configurar_gpu(dtype="float32"):
     import keras
     import tensorflow as tf
 
@@ -16,7 +16,7 @@ def configurar_gpu(precision="float32"):
             tf.config.experimental.set_memory_growth(gpu, True)
         except RuntimeError:
             pass
-    keras.mixed_precision.set_global_policy(precision)
+    keras.mixed_precision.set_global_policy(dtype)
     return [g.name for g in tf.config.list_physical_devices("GPU")]
 
 
@@ -34,27 +34,49 @@ def decodificar(jpgs, lado=config.LADO_FOTO):
     return salida
 
 
+def cnn_propia(alto, ancho):
+    """Modelo 1: CNN propia de 4 bloques [Conv 3x3 -> BatchNorm -> ReLU -> MaxPool 2x2] con 32/64/128/256 filtros
+    y GAP; desde cero, sin pesos preentrenados."""
+    import keras
+
+    entrada = keras.Input((alto, ancho, 3), name="entrada")
+    x = keras.layers.Rescaling(1 / 255, name="escala")(entrada)
+    for i, filtros in enumerate((32, 64, 128, 256)):
+        x = keras.layers.Conv2D(filtros, 3, padding="same", use_bias=False, name=f"conv{i}")(x)
+        x = keras.layers.BatchNormalization(name=f"bn{i}")(x)
+        x = keras.layers.Activation("relu", name=f"relu{i}")(x)
+        x = keras.layers.MaxPooling2D(2, name=f"pool{i}")(x)
+    x = keras.layers.GlobalAveragePooling2D(name="gap")(x)
+    return keras.Model(entrada, x, name="cnn_propia")
+
+
 def crear_modelo(hp, centro, pesos="imagenet"):
     import keras
 
     alto, ancho = hp["tamano"]
-    base = keras.applications.EfficientNetB0(
-        include_top=False, weights=pesos, input_shape=(alto, ancho, 3), pooling="avg"
-    )
-    etapas = tuple(f"block{i}" for i in range(8 - hp["n_etapas"], 8))
-    for capa in base.layers:
-        entrenable = capa.name.startswith(etapas) or capa.name.startswith("top_")
-        if hp["n_etapas"] >= 7:
-            entrenable = entrenable or capa.name.startswith("stem_")
-        if isinstance(capa, keras.layers.BatchNormalization):
-            entrenable = False
-        capa.trainable = entrenable
+    if hp["red"] == "cnn_propia":
+        base = cnn_propia(alto, ancho)
+    elif hp["red"] == "efficientnet_b0":
+        # Referencia del 3 de noviembre: EfficientNetB0 (ImageNet) con ajuste de las últimas n etapas
+        base = keras.applications.EfficientNetB0(
+            include_top=False, weights=pesos, input_shape=(alto, ancho, 3), pooling="avg"
+        )
+        etapas = tuple(f"block{i}" for i in range(8 - hp["n_etapas"], 8))
+        for capa in base.layers:
+            entrenable = capa.name.startswith(etapas) or capa.name.startswith("top_")
+            if hp["n_etapas"] >= 7:
+                entrenable = entrenable or capa.name.startswith("stem_")
+            if isinstance(capa, keras.layers.BatchNormalization):
+                entrenable = False
+            capa.trainable = entrenable
+    else:
+        raise ValueError(f"Red no soportada: {hp['red']}")
     x = keras.layers.Dropout(hp["dropout"], name="dropout_cabeza")(base.output)
     x = keras.layers.Dense(
         1, kernel_initializer="zeros", bias_initializer="zeros", dtype="float32", name="cabeza"
     )(x)
     salida = keras.layers.Rescaling(1.0, offset=float(centro), dtype="float32", name="centro")(x)
-    return keras.Model(base.input, salida, name=f"bcs_{hp['red']}_e{hp['n_etapas']}")
+    return keras.Model(base.input, salida, name=f"bcs_{hp['red']}")
 
 
 def _aumentar(tamano):

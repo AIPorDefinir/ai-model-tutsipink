@@ -1,3 +1,12 @@
+"""Redes Keras entrenadas de punta a punta (Modelo 1: CNN propia; y la referencia EfficientNetB0 del 3 de noviembre).
+
+Protocolo por pliegue externo k (protocol.py): la época de paro se elige con un pliegue interno del TRAIN
+(protocol.pliegue_paro), entrenando con los demás pliegues del TRAIN; luego se reentrena con todo el TRAIN durante esa
+época y se predice el pliegue evaluado una sola vez (con reflejo horizontal). Vaca = promedio de sus fotos.
+
+Uso directo (sin pasar por pipeline.py), p. ej. para la referencia EfficientNet:
+  python -m src.modeling.train --variante b0_last2_all [--pliegues 0 1] [--epocas-max 2]
+"""
 import argparse
 import json
 import os
@@ -6,145 +15,83 @@ import time
 import numpy as np
 import pandas as pd
 
-from . import config
-
-ESQUEMA = (
-    "variante string, semilla int, fold_prueba int, ruta string, id_vaca string, vista string, "
-    "fold int, bcs double, pred double, info string"
-)
+from . import config, protocol
 
 
-def leer_fotos(vistas="all"):
+def leer_fotos(entrada="original", vistas="all"):
     import pyarrow.parquet as pq
 
-    fotos = pq.read_table(str(config.FOTOS_PARQUET), partitioning="hive").to_pandas()
+    fotos = pq.read_table(str(config.fotos_parquet(entrada)), partitioning="hive").to_pandas()
     fotos["fold"] = fotos["fold"].astype(int)
+    fotos["id_vaca"] = fotos["id_vaca"].astype(str)
     if vistas != "all":
         fotos = fotos[fotos["vista"] == vistas]
     return fotos.sort_values(["id_vaca", "vista", "ruta"]).reset_index(drop=True)
 
 
-def correr_tarea(t):
+def tarea_cnn(cfg, k):
     from . import network
+    from .metrics import por_vaca
+    from .tasks import filas_vacas
 
-    hp = json.loads(t["hp"])
-    semilla, k = int(t["semilla"]), int(t["fold_prueba"])
+    hp = config.hiperparametros(cfg.get("variante", "cnn_propia"), **cfg.get("hiperparametros", {}))
+    esquema = cfg["protocolo"]
+    semilla = int(cfg["semilla"]) + k
     logs = config.ARTEFACTOS / "logs"
     logs.mkdir(parents=True, exist_ok=True)
-    nombre = f"{hp['variante']}_s{semilla}_" + (f"k{k}" if k >= 0 else "final")
-    archivo_log = open(logs / f"{nombre}.log", "w")
+    nombre = f"{cfg['nombre']}_k{k}"
+    with open(logs / f"{nombre}.log", "w") as archivo_log:
+        def registro(msg):
+            print(f"[{nombre}] {msg}", flush=True)
+            archivo_log.write(msg + "\n")
+            archivo_log.flush()
 
-    def registro(msg):
-        print(f"[{nombre}] {msg}", flush=True)
-        archivo_log.write(msg + "\n")
-        archivo_log.flush()
-
-    t0 = time.time()
-    gpus = network.configurar_gpu(hp.get("precision", "float32"))
-    registro(f"GPU: {gpus}, hiperparámetros: {json.dumps(hp)}")
-    fotos = leer_fotos(hp["vistas"])
-    X = network.decodificar(fotos["jpg"].tolist())
-    info = {"gpus": gpus}
-    if k >= 0:
-        kval = (k + 1) % config.K
-        prueba = (fotos["fold"] == k).to_numpy()
-        val = (fotos["fold"] == kval).to_numpy()
-        tr = ~prueba & ~val
-        f_tr, f_val = fotos[tr], fotos[val]
-        modelo, mejor_epoca, historia = network.entrenar(
-            hp, X[tr], f_tr["bcs"], f_tr["id_vaca"], hp["epocas_max"],
-            val=(X[val], f_val["bcs"].to_numpy(), f_val["id_vaca"].to_numpy()),
-            semilla=semilla + k, registro=registro,
-        )
-        salida = fotos[prueba].copy()
-        salida["pred"] = network.predecir(modelo, X[prueba], hp)
-        info.update(pliegue_val=kval, mejor_epoca=mejor_epoca,
-                    mae_vaca_val=min(h["mae_vaca_val"] for h in historia))
-    else:
-        modelo, _, historia = network.entrenar(
-            hp, X, fotos["bcs"], fotos["id_vaca"], int(t["epocas"]), semilla=semilla, registro=registro
-        )
-        config.ARTEFACTOS.mkdir(parents=True, exist_ok=True)
-        pesos = config.ARTEFACTOS / f"tf_efficientnet_{hp['variante']}_s{semilla}.keras"
-        modelo.save(pesos)
-        salida = fotos.copy()
-        salida["pred"] = network.predecir(modelo, X, hp)
-        info.update(epocas=int(t["epocas"]), pesos=pesos.name, perdida_final=historia[-1]["perdida"])
-    info.update(segundos=round(time.time() - t0), historia=historia)
-    registro(f"listo: {json.dumps({k_: v for k_, v in info.items() if k_ != 'historia'})}")
-    archivo_log.close()
-    salida = salida.drop(columns="jpg").assign(variante=hp["variante"], semilla=semilla, fold_prueba=k, info=json.dumps(info))
-    return salida[[c.split()[0] for c in ESQUEMA.split(", ")]]
-
-
-def _mapear(lotes):
-    for lote in lotes:
-        for _, t in lote.iterrows():
-            yield correr_tarea(t)
-
-
-def lanzar(spark, tareas, destino):
-    from pyspark.sql import Row
-
-    filas = [Row(**t) for t in tareas]
-    df = spark.sparkContext.parallelize(filas, len(filas)).toDF()
-    pred = df.mapInPandas(_mapear, ESQUEMA)
-    spark.conf.set("spark.sql.sources.partitionOverwriteMode", "dynamic")
-    pred.write.mode("overwrite").partitionBy("variante", "semilla").parquet(str(destino))
-
-
-def validacion_cruzada(spark, hp, semillas, pliegues=range(config.K), destino="cv"):
-    for s in semillas:
         t0 = time.time()
-        tareas = [{"hp": json.dumps(hp), "semilla": s, "fold_prueba": k, "epocas": hp["epocas_max"]} for k in pliegues]
-        print(f"CV {hp['variante']} semilla {s}: {len(tareas)} tareas", flush=True)
-        lanzar(spark, tareas, config.PREDICCIONES / destino)
-        print(f"CV {hp['variante']} semilla {s} lista en {time.time() - t0:.0f} s", flush=True)
-
-
-def epocas_de_cv(spark, variante):
-    from pyspark.sql import functions as F
-
-    infos = (
-        spark.read.parquet(str(config.PREDICCIONES / "cv"))
-        .filter(F.col("variante") == variante)
-        .select("semilla", "fold_prueba", "info").distinct().collect()
-    )
-    epocas = sorted(json.loads(r["info"])["mejor_epoca"] for r in infos)
-    print(f"Mejores épocas en CV ({len(epocas)} entrenamientos): {epocas}", flush=True)
-    return int(np.median(epocas))
-
-
-def entrenar_final(spark, hp, semillas, epocas):
-    tareas = [{"hp": json.dumps(hp), "semilla": s, "fold_prueba": -1, "epocas": epocas} for s in semillas]
-    lanzar(spark, tareas, config.PREDICCIONES / "final")
-    meta = {**hp, "epocas_final": epocas, "miembros": [f"tf_efficientnet_{hp['variante']}_s{s}.keras" for s in semillas]}
-    (config.ARTEFACTOS / f"tf_efficientnet_{hp['variante']}.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False))
-    print(f"Modelo final: {len(semillas)} redes de {epocas} épocas en {config.ARTEFACTOS}", flush=True)
+        gpus = network.configurar_gpu(hp["dtype"])
+        registro(f"GPU: {gpus}, hiperparámetros: {json.dumps(hp)}")
+        fotos = leer_fotos(cfg["entrada"], hp["vistas"])
+        X = network.decodificar(fotos["jpg"].tolist())
+        fold, vacas, y = fotos["fold"].to_numpy(), fotos["id_vaca"].to_numpy(), fotos["bcs"].to_numpy(float)
+        ev, tr = protocol.particion(fold, k, esquema)
+        protocol.revisar(vacas, ev, tr)
+        paro = protocol.pliegue_paro(k, esquema)
+        ival = tr & (fold == paro)
+        itr = tr & ~ival
+        _, mejor_epoca, historia = network.entrenar(
+            hp, X[itr], y[itr], vacas[itr], hp["epocas_max"], val=(X[ival], y[ival], vacas[ival]),
+            semilla=semilla, registro=registro)
+        mejor_epoca = max(1, int(mejor_epoca))
+        modelo, _, _ = network.entrenar(hp, X[tr], y[tr], vacas[tr], mejor_epoca, semilla=semilla, registro=registro)
+        pred = network.predecir(modelo, X[ev], hp)
+        v = por_vaca(pd.DataFrame({"id_vaca": vacas[ev], "bcs": y[ev], "pred": pred}), "media")
+        info = {"variante": hp["variante"], "pliegue_paro": paro, "mejor_epoca": mejor_epoca, "gpus": gpus,
+                "mae_vaca_paro": min(h["mae_vaca_val"] for h in historia), "semilla": semilla,
+                "segundos": round(time.time() - t0)}
+        registro(f"listo: {json.dumps(info)}")
+    return filas_vacas(v, cfg["nombre"], "continua", k, protocol.pliegue_evaluado(k, esquema), y[tr], info)
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--variante", required=True, choices=list(config.VARIANTES))
-    p.add_argument("--cv", action="store_true")
-    p.add_argument("--final", action="store_true")
-    p.add_argument("--semillas", type=int, nargs="+", default=config.SEMILLAS)
     p.add_argument("--pliegues", type=int, nargs="+", default=list(range(config.K)))
+    p.add_argument("--protocolo", default="laboratorio", choices=list(protocol.ESQUEMAS))
     p.add_argument("--epocas-max", type=int, help="solo para pruebas cortas")
     p.add_argument("--microlote", type=int)
-    p.add_argument("--precision", choices=["float32", "mixed_float16", "mixed_bfloat16"])
+    p.add_argument("--dtype", choices=["float32", "mixed_float16", "mixed_bfloat16"])
     a = p.parse_args()
-    cambios = {k: v for k, v in {"epocas_max": a.epocas_max, "microlote": a.microlote, "precision": a.precision}.items() if v}
-    hp = config.hiperparametros(a.variante, **cambios)
+    cambios = {k: v for k, v in {"epocas_max": a.epocas_max, "microlote": a.microlote, "dtype": a.dtype}.items() if v}
+    cfg = {"nombre": a.variante, "tipo": "cnn", "variante": a.variante, "entrada": "original", "protocolo": a.protocolo,
+           "semilla": config.SEMILLA, "hiperparametros": cambios}
     os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")
+    from . import tasks
+
     spark = config.crear_spark("bcs-entrenar", una_tarea_a_la_vez=True)
     t0 = time.time()
     try:
-        if a.cv:
-            prueba = bool(a.epocas_max) or sorted(a.pliegues) != list(range(config.K))
-            validacion_cruzada(spark, hp, a.semillas, a.pliegues, "prueba" if prueba else "cv")
-        if a.final:
-            entrenar_final(spark, hp, a.semillas, epocas_de_cv(spark, a.variante))
+        destino = config.PREDICCIONES / (a.variante + ("_prueba" if cambios or len(a.pliegues) < config.K else ""))
+        tasks.lanzar(spark, [{"cfg": json.dumps(cfg), "k": k, "semilla": config.SEMILLA} for k in a.pliegues], destino)
+        print(f"Predicciones por vaca en {destino}", flush=True)
     finally:
         spark.stop()
     print(f"Listo en {time.time() - t0:.0f} s", flush=True)

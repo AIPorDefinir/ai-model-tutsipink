@@ -1,0 +1,13 @@
+# Modelo 5: clasificación por clases BCS
+# Logística multiclase sobre la rejilla de 0.25 con los embeddings del Modelo 4; objetivo suave para BCS entre dos
+# clases; C y peso de clase por CV anidada dentro del TRAIN. Dos lecturas por vaca: clase más probable (oficial) y
+# valor esperado.
+nombre: clasificacion_bcs
+tipo: embeddings_clasificacion
+extractor: resnet50_vacas
+entrada: segmentada
+protocolo: laboratorio
+semilla: 2026
+agregacion_vaca: media
+salida_redondeada: true
+salidas: [clase_mas_probable, valor_esperado]

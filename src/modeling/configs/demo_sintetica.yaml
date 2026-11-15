@@ -1,0 +1,14 @@
+# Demostración con datos SINTÉTICOS (sin GPU ni pesos externos): recorre preparar -> embeddings -> entrenar ->
+# evaluar con un extractor de color trivial y la misma selección anidada de recetas de los Modelos 2 y 4.
+# Las cifras que produce no dicen nada del problema real.
+nombre: demo_sintetica
+tipo: embeddings_regresion
+extractor: color_demo
+entrada: original
+protocolo: laboratorio
+semilla: 2026
+agregacion_vaca: media
+salida_redondeada: true
+cabeza:
+  bases: [ridge_min, ridge_1se, ridge_ens1se, ridge_enstop5]
+  estiramientos: [ninguno, afin, inverso, isotonico, pendiente]

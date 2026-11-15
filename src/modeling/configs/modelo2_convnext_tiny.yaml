@@ -1,0 +1,15 @@
+# Modelo 2: ConvNeXt-Tiny preentrenada (congelada + regresión)
+# ConvNeXt-Tiny ImageNet congelada sobre la foto segmentada (384x288), GAP 768 con reflejo; regresión con la receta
+# elegida entre 25 (ridge con 4 reglas de alfa o MLP, x 5 estiramientos) por CV anidada dentro del TRAIN.
+nombre: convnext_tiny
+tipo: embeddings_regresion
+extractor: convnext_tiny
+entrada: segmentada
+protocolo: laboratorio
+semilla: 2026
+agregacion_vaca: media
+salida_redondeada: true
+cabeza:
+  bases: [ridge_min, ridge_1se, ridge_ens1se, ridge_enstop5, mlp]
+  estiramientos: [ninguno, afin, inverso, isotonico, pendiente]
+  mlp_rejilla: completa    # 16 configuraciones; 'reducida' solo para pruebas rápidas
