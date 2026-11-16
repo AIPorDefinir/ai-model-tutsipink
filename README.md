@@ -28,7 +28,7 @@ Plan del proyecto: [PVG](https://aipordefinir.github.io/ai-model-tutsipink/)
 
 - Código y cómo reproducir: [src/modeling](src/modeling/README.md)
 - Demostración: [src/notebooks/04-modeling](src/notebooks/04-modeling/01_modeling_bcs_problem.ipynb)
-- Documento: pendiente
+- [Modeling](reports/04-modeling/Modeling.pdf)
 
 ### 5. Evaluation
 
