@@ -41,3 +41,13 @@ def test_tabla_reporta_continua_y_redondeada():
 def test_mediana_por_vaca():
     fotos = pd.DataFrame({"id_vaca": ["a"] * 3, "bcs": [3.0] * 3, "pred": [2.0, 3.0, 3.1]})
     assert metrics.por_vaca(fotos, "mediana")["pred"].iloc[0] == 3.0
+
+
+def test_lectura_oficial_toma_la_salida_redondeada():
+    salidas = {"valor_esperado": {"n_vacas": 4, "vacas_025": 2, "pct_025": 50.0, "mae": 0.3, "pct_050": 75.0,
+                                  "vacas_025_redondeada": 3, "pct_025_redondeada": 75.0, "mae_redondeada": 0.25,
+                                  "pct_050_redondeada": 100.0}}
+    o = metrics.lectura_oficial(salidas, {"salida": "valor_esperado", "redondeada_025": True})
+    assert o == {"salida": "valor_esperado", "redondeada_025": True, "n_vacas": 4, "vacas_025": 3,
+                 "pct_025": 75.0, "mae": 0.25, "pct_050": 100.0}
+    assert metrics.lectura_oficial(salidas, {"salida": "valor_esperado"})["vacas_025"] == 2

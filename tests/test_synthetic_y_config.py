@@ -70,3 +70,17 @@ def test_codigo_sin_comentarios():
         assert not comentarios, (p, comentarios[0].start)
     for p in (RAIZ / "src/modeling/configs").glob("*.yaml"):
         assert "#" not in p.read_text(encoding="utf-8"), p
+
+
+def test_modelo_final_es_valor_esperado_redondeado():
+    cfg = config.cargar_config("clasificacion_bcs")
+    assert cfg["lectura_oficial"] == {"salida": "valor_esperado", "redondeada_025": True}
+    assert cfg["salidas"][0] == "valor_esperado" and "clase_mas_probable" in cfg["salidas"]
+
+
+def test_lectura_oficial_debe_ser_una_salida(tmp_path):
+    archivo = tmp_path / "x.yaml"
+    archivo.write_text("nombre: x\ntipo: embeddings_clasificacion\nsalidas: [clase_mas_probable]\n"
+                       "lectura_oficial: {salida: valor_esperado, redondeada_025: true}\n")
+    with pytest.raises(ValueError, match="lectura oficial"):
+        config.cargar_config(archivo)

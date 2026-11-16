@@ -12,8 +12,8 @@ etapa está en [`src/reports/04-modeling`](../reports/04-modeling) y la demostra
 | 1 | CNN propia | `configs/modelo1_cnn_propia.yaml` | modelo base, entrenado desde cero |
 | 2 | ConvNeXt-Tiny preentrenada (congelada + regresión) | `configs/modelo2_convnext_tiny.yaml` | referencia congelada |
 | 3 | EVA02 ajuste fino | `configs/modelo3_eva02_ajuste_fino.yaml` | versión con ajuste fino (5 semillas) |
-| 4 | ResNet-50 preentrenada en vacas (externa) | `configs/modelo4_resnet50_vacas.yaml` | **candidato final** |
-| 5 | Clasificación por clases BCS | `configs/modelo5_clasificacion_bcs.yaml` | clase más probable / valor esperado |
+| 4 | ResNet-50 preentrenada en vacas (externa) | `configs/modelo4_resnet50_vacas.yaml` | regresión sobre los embeddings que usa el Modelo 5 |
+| 5 | Clasificación por clases BCS | `configs/modelo5_clasificacion_bcs.yaml` | **modelo final oficial**: valor esperado con salida redondeada a 0.25 (clase más probable como lectura secundaria) |
 
 ### Detalle de cada modelo
 
@@ -25,7 +25,7 @@ Las medidas de entrada se dan como alto × ancho (fotos verticales).
 | 2 | foto segmentada, 384 × 288 | ConvNeXt-Tiny ImageNet (Liu et al., 2022), congelada; GAP de 768 promediado con el reflejo | cabeza de regresión: la receta elegida entre 25 (ver abajo) | recortada a [1, 5] |
 | 3 | foto segmentada, 392 × 294 | EVA02-B/14 `eva02_base_patch14_224.mim_in22k` (Fang et al., 2024), toda entrenable; cabeza Dropout 0.3 + lineal sobre [CLS, media de tokens] | AdamW, lr del backbone ∈ {1e-5, 3e-5} y época (de 15) por CV interna del TRAIN, lr de la cabeza 1e-3, weight decay 0.05, calentamiento de 1 época y coseno; lote 8 con gradient checkpointing; Huber β 0.25 con peso 1/fotos; aumentos: reflejo, rotación ±10°, recorte (escala 0.85–1), brillo y contraste ±0.1; 5 semillas | foto = media de semillas, vaca = mediana de sus fotos; pendiente ±0.25 solo si mejora estrictamente la CV anidada |
 | 4 | foto segmentada, 512 × 384 | ResNet-50 del detector de anca de Nagy et al. (2023), FrozenBN, congelada; GAP de res5 (2048) promediado con el reflejo; entrada BGR menos la media de píxel del checkpoint | cabeza de regresión: la receta elegida entre 25 | recortada a [1, 5] |
-| 5 | embeddings del Modelo 4 | logística multiclase sobre la rejilla de 0.25 que cubre el rango del TRAIN; objetivo suave repartido entre las dos clases vecinas para BCS x.125 | L-BFGS-B (SciPy), objetivo C·Σ w·CE + ½‖W‖² con w = 1/fotos; C ∈ 10^(−4…1, paso 0.5) × peso de clase {ninguno, balanceado} por CV anidada | vaca = media de probabilidades → clase más probable o valor esperado |
+| 5 | embeddings del Modelo 4 | logística multiclase sobre la rejilla de 0.25 que cubre el rango del TRAIN; objetivo suave repartido entre las dos clases vecinas para BCS x.125 | L-BFGS-B (SciPy), objetivo C·Σ w·CE + ½‖W‖² con w = 1/fotos; C ∈ 10^(−4…1, paso 0.5) × peso de clase {ninguno, balanceado} por CV anidada | vaca = media de probabilidades → valor esperado (oficial, redondeado a 0.25) o clase más probable (secundaria) |
 
 **Recetas de regresión de los Modelos 2 y 4** (`heads.py`): receta = base × estiramiento.
 - **Bases:** ridge ponderada por SVD con α ∈ logspace(−1, 5, 25), elegido por una de 4 reglas (min, 1se, ens1se,
@@ -43,6 +43,10 @@ se pinta de gris (124, 116, 104). Si no hay detección útil se conserva la foto
 se recorta al rango de BCS del TRAIN, porque la escala BCS se califica en pasos de 0.25 (Edmonson et al., 1989;
 Ferguson et al., 1994). Se reporta **en columna aparte**: para etiquetas en la rejilla equivale a aceptar errores
 continuos de hasta ~0.375, así que no reemplaza la cifra continua.
+
+**Lectura oficial.** El modelo final es el Modelo 5 leído como **valor esperado con salida redondeada a 0.25**. Su
+configuración lo declara en `lectura_oficial` y `evaluate.py` lo escribe aparte en `resumen.json` (clave
+`lectura_oficial`). La clase más probable se sigue reportando como lectura secundaria.
 
 ## Métrica y protocolo
 
@@ -129,8 +133,8 @@ reproducir exactamente la selección anidada por vaca (Zaharia et al., 2016, par
 | 2. ConvNeXt-Tiny preentrenada | [pendiente: corrida 76 vacas] | [pendiente: corrida 76 vacas] | [pendiente: corrida 76 vacas] | [pendiente: corrida 76 vacas] |
 | 3. EVA02 ajuste fino | [pendiente: corrida 76 vacas] | [pendiente: corrida 76 vacas] | [pendiente: corrida 76 vacas] | [pendiente: corrida 76 vacas] |
 | 4. ResNet-50 preentrenada en vacas | [pendiente: corrida 76 vacas] | [pendiente: corrida 76 vacas] | [pendiente: corrida 76 vacas] | [pendiente: corrida 76 vacas] |
-| 5. Clasificación BCS (clase más probable) | [pendiente: corrida 76 vacas] | [pendiente: corrida 76 vacas] | [pendiente: corrida 76 vacas] | no aplica (ya es una clase) |
-| 5. Clasificación BCS (valor esperado) | [pendiente: corrida 76 vacas] | [pendiente: corrida 76 vacas] | [pendiente: corrida 76 vacas] | [pendiente: corrida 76 vacas] |
+| 5. Clasificación BCS (valor esperado), **oficial con salida redondeada a 0.25** | [pendiente: corrida 76 vacas] | [pendiente: corrida 76 vacas] | [pendiente: corrida 76 vacas] | [pendiente: corrida 76 vacas] |
+| 5. Clasificación BCS (clase más probable), secundaria | [pendiente: corrida 76 vacas] | [pendiente: corrida 76 vacas] | [pendiente: corrida 76 vacas] | no aplica (ya es una clase) |
 
 ## Archivos
 
@@ -194,5 +198,5 @@ Solo para trazabilidad con las notas internas de experimentación del equipo.
 | Modelo 2: ConvNeXt-Tiny preentrenada (`convnext_tiny`) | M10 |
 | Modelo 3: EVA02 ajuste fino (`eva02_ajuste_fino`) | M34 |
 | Modelo 4: ResNet-50 preentrenada en vacas (`resnet50_vacas`) | M42 |
-| Modelo 5: clasificación por clases BCS (`clasificacion_bcs`), clase más probable / valor esperado | M60 / M60e |
+| Modelo 5: clasificación por clases BCS (`clasificacion_bcs`), valor esperado / clase más probable | M60e / M60 |
 | Salida redondeada a 0.25 | sufijo +R |

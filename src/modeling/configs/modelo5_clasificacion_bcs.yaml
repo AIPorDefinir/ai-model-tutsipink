@@ -5,4 +5,7 @@ entrada: segmentada
 protocolo: laboratorio
 semilla: 2026
 agregacion_vaca: media
-salidas: [clase_mas_probable, valor_esperado]
+salidas: [valor_esperado, clase_mas_probable]
+lectura_oficial:
+  salida: valor_esperado
+  redondeada_025: true

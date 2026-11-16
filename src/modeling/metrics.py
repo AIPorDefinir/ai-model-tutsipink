@@ -64,3 +64,11 @@ def tabla(vacas):
 def texto(r, sufijo=""):
     return (f"{r['vacas_025' + sufijo]}/{r['n_vacas']} vacas ±0.25 ({r['pct_025' + sufijo]:.1f} %), "
             f"MAE {r['mae' + sufijo]:.3f}, ±0.50 {r['pct_050' + sufijo]:.1f} %")
+
+
+def lectura_oficial(salidas, oficial):
+    """Métricas de la lectura oficial de un modelo a partir de resumen["salidas"] de evaluate.evaluar."""
+    sufijo = "_redondeada" if oficial.get("redondeada_025") else ""
+    r = salidas[oficial["salida"]]
+    return {"salida": oficial["salida"], "redondeada_025": bool(sufijo), "n_vacas": r["n_vacas"],
+            **{m: r[m + sufijo] for m in ("vacas_025", "pct_025", "mae", "pct_050")}}

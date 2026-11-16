@@ -51,7 +51,7 @@ def tarea_regresion(cfg, k):
 
 
 def tarea_clasificacion(cfg, k):
-    """Modelo 5: logística multiclase en la rejilla de 0.25 (clase más probable y valor esperado)."""
+    """Modelo 5: logística multiclase en la rejilla de 0.25 (valor esperado y clase más probable)."""
     from . import classification
 
     t0 = time.time()

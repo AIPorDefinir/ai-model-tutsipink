@@ -7,7 +7,7 @@ from .metrics import dentro, pesos_vaca
 
 CS = [float(10 ** e) for e in np.arange(-4, 1.01, 0.5)]
 PESOS_CLASE = ["ninguno", "balanceado"]
-DECODIFICACIONES = ("clase_mas_probable", "valor_esperado")
+DECODIFICACIONES = ("valor_esperado", "clase_mas_probable")
 
 
 def clases_de(y_train, paso=config.PASO_BCS):

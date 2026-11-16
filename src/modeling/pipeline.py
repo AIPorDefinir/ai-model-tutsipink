@@ -63,7 +63,7 @@ def correr(cfg, etapas, s3=False, local=None, forzar=False):
 
                 combinar(spark, cfg, destino)
         if "evaluar" in etapas:
-            return evaluate.evaluar(spark, cfg["nombre"], cfg.get("salidas"))
+            return evaluate.evaluar(spark, cfg["nombre"], cfg.get("salidas"), cfg.get("lectura_oficial"))
     finally:
         spark.stop()
         print(f"Listo en {time.time() - t0:.0f} s", flush=True)

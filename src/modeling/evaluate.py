@@ -9,7 +9,7 @@ from pyspark.sql import DataFrame
 from pyspark.sql import functions as F
 
 from . import config
-from .metrics import texto
+from .metrics import lectura_oficial, texto
 
 
 def con_redondeo(vacas: DataFrame) -> DataFrame:
@@ -44,7 +44,7 @@ def revisar_cobertura(vacas: DataFrame):
         raise ValueError(f"{dup} vacas evaluadas más de una vez en alguna salida")
 
 
-def evaluar(spark, modelo, salidas=None):
+def evaluar(spark, modelo, salidas=None, oficial=None):
     vacas = spark.read.parquet(str(config.PREDICCIONES / modelo))
     if salidas:
         vacas = vacas.filter(F.col("salida").isin(*salidas))
@@ -65,11 +65,17 @@ def evaluar(spark, modelo, salidas=None):
         "elecciones_por_pliegue": [{"salida": r["salida"], "k": int(r["k"]), **json.loads(r["info"])}
                                    for _, r in elecciones.iterrows()],
     }
+    if oficial:
+        resumen["lectura_oficial"] = lectura_oficial(resumen["salidas"], oficial)
     (carpeta / "resumen.json").write_text(json.dumps(resumen, indent=2, ensure_ascii=False, default=float))
     for _, r in total.sort_values("salida").iterrows():
         print(f"{config.MODELOS.get(modelo, modelo)} [{r['salida']}]", flush=True)
         print(f"  continua:               {texto(r)}", flush=True)
         print(f"  salida redondeada 0.25: {texto(r, '_redondeada')}", flush=True)
+    if oficial:
+        o = resumen["lectura_oficial"]
+        lectura = o["salida"] + (", salida redondeada a 0.25" if o["redondeada_025"] else ", continua")
+        print(f"Lectura oficial ({lectura}): {texto(o)}", flush=True)
     print(f"Resumen agregado en {carpeta / 'resumen.json'}", flush=True)
     return resumen
 
@@ -78,8 +84,12 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--modelo", required=True, help="identificador del modelo (nombre de su configuración)")
     a = p.parse_args()
+    try:
+        cfg = config.cargar_config(a.modelo)
+    except FileNotFoundError:
+        cfg = {}
     spark = config.crear_spark("bcs-evaluar")
     try:
-        evaluar(spark, a.modelo)
+        evaluar(spark, a.modelo, cfg.get("salidas"), cfg.get("lectura_oficial"))
     finally:
         spark.stop()

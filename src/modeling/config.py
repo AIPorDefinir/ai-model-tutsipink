@@ -123,6 +123,9 @@ def cargar_config(ruta):
         raise ValueError(f"entrada desconocida: {cfg['entrada']}")
     if cfg["protocolo"] not in PROTOCOLOS:
         raise ValueError(f"protocolo desconocido: {cfg['protocolo']}")
+    oficial = cfg.get("lectura_oficial")
+    if oficial and oficial["salida"] not in cfg.get("salidas", ["continua"]):
+        raise ValueError(f"la lectura oficial {oficial['salida']} no está entre las salidas del modelo")
     return cfg
 
 
