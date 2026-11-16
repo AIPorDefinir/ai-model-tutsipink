@@ -1,9 +1,4 @@
-"""Tareas por pliegue externo que Spark reparte con mapInPandas (una fila = una tarea).
-
-Cada tarea recibe la configuración del modelo y el pliegue externo k, arma su partición (protocol.py), elige todo con
-CV interna del TRAIN y devuelve las predicciones por VACA del pliegue evaluado con el esquema ESQUEMA_VACAS. Además
-guarda el rango de BCS del TRAIN (para recortar la salida redondeada a 0.25) y un JSON `info` con lo elegido.
-"""
+"""Tareas por pliegue externo que Spark reparte con mapInPandas; cada una devuelve predicciones por vaca."""
 import json
 import time
 

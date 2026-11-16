@@ -1,9 +1,4 @@
-"""Dataset SINTÉTICO con la misma forma que el real (vacas.csv, indice_imagenes.csv, imagenes/<vista>/<vaca>/*.jpg).
-
-Sirve para las pruebas y el notebook de demostración: no contiene ninguna foto ni etiqueta real. Cada «vaca» es un
-rectángulo cuyo tono depende de su BCS más ruido, así que un extractor trivial de color ya encuentra señal.
-Los pliegues se asignan como en la preparación de datos del equipo: vacas ordenadas por BCS e id, round-robin módulo 5.
-"""
+"""Dataset sintético con la forma del real (vacas.csv, indice_imagenes.csv, imagenes/), para pruebas y demostración."""
 import io
 from pathlib import Path
 
@@ -16,7 +11,7 @@ from . import config
 def bcs_sinteticos(n, rng):
     rejilla = np.arange(2.25, 3.76, 0.25)
     y = rng.choice(rejilla, n, p=[0.08, 0.14, 0.2, 0.22, 0.18, 0.12, 0.06])
-    medios = rng.random(n) < 0.15  # algunas vacas con BCS x.125 (promedio de dos evaluadores)
+    medios = rng.random(n) < 0.15
     return np.round(np.where(medios, np.minimum(y + 0.125, 3.875), y), 3)
 
 

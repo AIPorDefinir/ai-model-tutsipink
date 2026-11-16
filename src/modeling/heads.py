@@ -1,49 +1,20 @@
-"""Regresión sobre embeddings congelados con 25 recetas elegidas por CV interna del TRAIN (Modelos 2 y 4).
-
-Receta = base x estiramiento:
-  base         ridge con alfa elegido por CV interna según la regla {min, 1se, ens1se, enstop5}, o MLP (NumPy)
-  estiramiento ninguno | afin | inverso | isotonico | pendiente (mapa monótono ajustado sobre las predicciones
-               fuera de pliegue de las vacas del TRAIN; abre las predicciones hacia los extremos)
-
-Selección anidada en cada pliegue externo, solo con el TRAIN: para cada pliegue interno j del TRAIN, la receta completa
-(con su propia CV interna para alfa o configuración del MLP, y su propio mapa de estiramiento) se ajusta con el TRAIN sin
-j y predice las vacas de j. Gana la receta con más vacas del TRAIN dentro de ±0.25; desempate por menor MAE por vaca y
-luego por la posición en la lista (lo más simple primero). La receta elegida se reajusta con todo el TRAIN y predice el
-pliegue evaluado una sola vez. Todo es NumPy en CPU.
-"""
+"""Regresión sobre embeddings congelados (Modelos 2 y 4): 25 recetas base × estiramiento, elegidas por CV anidada
+dentro del TRAIN."""
 import numpy as np
 import pandas as pd
 
 from . import config
+from .metrics import dentro, errores_vaca, mae_vaca, pesos_vaca, por_vaca
 
-EPS = 1e-9
 ALFAS = np.logspace(-1, 5, 25).tolist()
 BASES = ("ridge_min", "ridge_1se", "ridge_ens1se", "ridge_enstop5", "mlp")
 ESTIRAMIENTOS = ("ninguno", "afin", "inverso", "isotonico", "pendiente")
 PENDIENTES = [1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0]
 SEMILLAS_MLP = [config.SEMILLA, config.SEMILLA + 1, config.SEMILLA + 2]
-MLP_HP = {"hidden": 256, "dropout": 0.3, "lr": 1e-3, "weight_decay": 1e-4, "batch_size": 64, "max_epochs": 300,
-          "patience": 30, "huber_beta": 0.25}
-MLP_REJILLA = [dict(hidden=h, dropout=d, weight_decay=wd, loss=lo)
-               for h in (64, 256) for d in (0.2, 0.5) for wd in (1e-4, 1e-1) for lo in ("huber", "mae")]
-
-
-# ------------------------------------------------------------------ utilidades por vaca
-def pesos_vaca(id_vaca):
-    """Peso por foto = 1 / fotos de su vaca (cada vaca pesa lo mismo), media 1."""
-    _, inv, cuenta = np.unique(np.asarray(id_vaca), return_inverse=True, return_counts=True)
-    w = 1.0 / cuenta[inv]
-    return w / w.mean()
-
-
-def tabla_vaca(id_vaca, y, p, agregacion="media"):
-    fn = "median" if agregacion == "mediana" else "mean"
-    return pd.DataFrame({"c": id_vaca, "y": y, "p": p}).groupby("c", sort=False)[["y", "p"]].agg(fn)
-
-
-def mae_vaca(id_vaca, y, p, agregacion="media"):
-    d = tabla_vaca(id_vaca, y, p, agregacion)
-    return float((d["p"] - d["y"]).abs().mean())
+MLP_HP = {"ocultas": 256, "dropout": 0.3, "lr": 1e-3, "weight_decay": 1e-4, "lote": 64, "epocas_max": 300,
+          "paciencia": 30, "huber_beta": 0.25}
+MLP_REJILLA = [dict(ocultas=h, dropout=d, weight_decay=wd, perdida=pe)
+               for h in (64, 256) for d in (0.2, 0.5) for wd in (1e-4, 1e-1) for pe in ("huber", "mae")]
 
 
 def aplicar_a_vaca(fn, id_vaca, p, agregacion="media"):
@@ -53,7 +24,6 @@ def aplicar_a_vaca(fn, id_vaca, p, agregacion="media"):
     return np.clip(fn(s), config.BCS_MIN, config.BCS_MAX)
 
 
-# ------------------------------------------------------------------ ridge ponderada por SVD
 def ajustar_svd(X, y, w):
     mu = np.average(X, axis=0, weights=w)
     sd = np.sqrt(np.average((X - mu) ** 2, axis=0, weights=w)) + 1e-6
@@ -86,7 +56,7 @@ def elegir_alfas(rejilla, curvas, regla):
     se = float(np.std(curvas[hmin], ddof=1) / np.sqrt(n)) if n > 1 else 0.0
     if regla == "min":
         return {hmin: 1.0}, media, se
-    ok = [h for h in rejilla if media[h] <= media[hmin] + se + EPS]
+    ok = [h for h in rejilla if media[h] <= media[hmin] + se + config.EPS]
     if regla == "1se":
         return {max(ok): 1.0}, media, se
     if regla == "ens1se":
@@ -120,7 +90,6 @@ def modelo_ridge(regla, alfas=ALFAS):
     return correr
 
 
-# ------------------------------------------------------------------ MLP de una capa oculta (NumPy, Adam)
 def _adelante(p, X, rng=None, dropout=0.0):
     z = X @ p["W1"] + p["b1"]
     a = np.maximum(z, 0.0)
@@ -141,7 +110,7 @@ def ajustar_mlp(X, y, w, perdida, semilla, hp, epocas=None, val=None, agregacion
     rng = np.random.default_rng(semilla)
     mu, sd = X.mean(0), X.std(0) + 1e-6
     Xs = ((X - mu) / sd).astype(np.float32)
-    d, h = X.shape[1], hp["hidden"]
+    d, h = X.shape[1], hp["ocultas"]
     centro = float(np.average(y, weights=w))
     p = {"W1": rng.normal(0, np.sqrt(2.0 / d), (d, h)).astype(np.float32), "b1": np.zeros(h, np.float32),
          "W2": np.zeros((h, 1), np.float32), "b2": np.zeros(1, np.float32)}
@@ -150,11 +119,11 @@ def ajustar_mlp(X, y, w, perdida, semilla, hp, epocas=None, val=None, agregacion
     yc, w = (y - centro).astype(np.float32), w.astype(np.float32)
     beta, paso = hp["huber_beta"], 0
     mejor = {"mae": np.inf, "epoca": 0, "p": None}
-    total = epocas if val is None else hp["max_epochs"]
+    total = epocas if val is None else hp["epocas_max"]
     for epoca in range(1, total + 1):
         orden = rng.permutation(len(y))
-        for i in range(0, len(y), hp["batch_size"]):
-            b = orden[i: i + hp["batch_size"]]
+        for i in range(0, len(y), hp["lote"]):
+            b = orden[i: i + hp["lote"]]
             out, z, a, mascara = _adelante(p, Xs[b], rng, hp["dropout"])
             err = out - yc[b]
             g = np.sign(err) if perdida == "mae" else np.where(np.abs(err) < beta, err / beta, np.sign(err))
@@ -177,7 +146,7 @@ def ajustar_mlp(X, y, w, perdida, semilla, hp, epocas=None, val=None, agregacion
             if mae < mejor["mae"] - 1e-4:
                 mejor = {"mae": mae, "epoca": epoca, "p": {k: np.copy(v) if isinstance(v, np.ndarray) else v
                                                            for k, v in ajustado.items()}}
-            if epoca - mejor["epoca"] >= hp["patience"]:
+            if epoca - mejor["epoca"] >= hp["paciencia"]:
                 break
     if val is None:
         return {**p, "mu": mu, "sd": sd, "centro": centro}, total
@@ -192,14 +161,14 @@ def modelo_mlp(rejilla=MLP_REJILLA, semillas=SEMILLAS_MLP, hp_base=MLP_HP):
         pos = np.flatnonzero(tr)
         res = []
         for cfg in rejilla:
-            hp = {**hp_base, **{k: v for k, v in cfg.items() if k != "loss"}}
+            hp = {**hp_base, **{k: v for k, v in cfg.items() if k != "perdida"}}
             maes, epocas, oof = [], [], np.full(tr.sum(), np.nan)
             for j in internos:
                 itr, iva = tr & (fold != j), tr & (fold == j)
                 w = pesos_vaca(vacas[itr])
                 ps = []
                 for s in semillas:
-                    par, ep = ajustar_mlp(E[itr], y[itr], w, cfg["loss"], s, hp, val=(E[iva], y[iva], vacas[iva]),
+                    par, ep = ajustar_mlp(E[itr], y[itr], w, cfg["perdida"], s, hp, val=(E[iva], y[iva], vacas[iva]),
                                           agregacion=agregacion)
                     ps.append(predecir_mlp(par, E[iva]))
                     epocas.append(ep)
@@ -209,13 +178,12 @@ def modelo_mlp(rejilla=MLP_REJILLA, semillas=SEMILLAS_MLP, hp_base=MLP_HP):
             res.append((float(np.mean(maes)), cfg, hp, max(1, int(round(np.mean(epocas)))), oof))
         mae, cfg, hp, ep, oof = min(res, key=lambda r: r[0])
         w = pesos_vaca(vacas[tr])
-        pred = np.mean([predecir_mlp(ajustar_mlp(E[tr], y[tr], w, cfg["loss"], s, hp, epocas=ep)[0], E[ev])
+        pred = np.mean([predecir_mlp(ajustar_mlp(E[tr], y[tr], w, cfg["perdida"], s, hp, epocas=ep)[0], E[ev])
                         for s in semillas], 0)
         return pred, oof, {"mlp": {**cfg, "epocas": ep}, "mae_interno": mae}
     return correr
 
 
-# ------------------------------------------------------------------ estiramientos
 def isotonica(x, y):
     o = np.argsort(x, kind="mergesort")
     xs, ys = x[o], y[o].astype(float)
@@ -235,7 +203,7 @@ def isotonica(x, y):
 def ajustar_pendiente(p, y):
     """p' = m + b (p - m), m = media de p; b de PENDIENTES maximiza % dentro de ±0.25 (empate: b menor)."""
     m = float(np.mean(p))
-    mejor = max((float(np.mean(np.abs(m + b * (p - m) - y) <= 0.25 + EPS)), -b, b) for b in PENDIENTES)
+    mejor = max((dentro(m + b * (p - m) - y) / len(y), -b, b) for b in PENDIENTES)
     return m, mejor[2], mejor[0]
 
 
@@ -259,12 +227,11 @@ def ajustar_estiramiento(metodo, p, y):
 def aplicar_estiramiento(metodo, vacas, y, tr, oof, ev, pred, agregacion="media"):
     if metodo in (None, "ninguno"):
         return aplicar_a_vaca(lambda q: q, vacas[ev], pred, agregacion), None
-    cf = tabla_vaca(vacas[tr], y[tr], oof, agregacion)
-    params, fn = ajustar_estiramiento(metodo, cf["p"].to_numpy(), cf["y"].to_numpy())
+    v = por_vaca(pd.DataFrame({"id_vaca": vacas[tr], "bcs": y[tr], "pred": oof}), agregacion)
+    params, fn = ajustar_estiramiento(metodo, v["pred"].to_numpy(), v["bcs"].to_numpy())
     return aplicar_a_vaca(fn, vacas[ev], pred, agregacion), params
 
 
-# ------------------------------------------------------------------ recetas y selección anidada
 def funcion_base(nombre, mlp_rejilla=MLP_REJILLA):
     if nombre == "mlp":
         return modelo_mlp(mlp_rejilla)
@@ -303,12 +270,11 @@ def seleccion_anidada(E, y, vacas, fold, tr, ev, bases=BASES, estiramientos=ESTI
         mtr, mev = tr & (fold != j), tr & (fold == j)
         for r, (p, _) in correr_recetas(E, y, vacas, fold, mtr, mev, bases, estiramientos, agregacion,
                                         mlp_rejilla).items():
-            d = tabla_vaca(vacas[mev], y[mev], p, agregacion)
-            errores.setdefault(r, []).append((d["p"] - d["y"]).to_numpy())
+            errores.setdefault(r, []).append(errores_vaca(vacas[mev], y[mev], p, agregacion))
     puntajes = {}
     for r, errs in errores.items():
-        a = np.abs(np.concatenate(errs))
-        puntajes[r] = {"n025": int((a <= 0.25 + EPS).sum()), "n": int(a.size), "mae": float(a.mean())}
+        e = np.concatenate(errs)
+        puntajes[r] = {"n025": dentro(e), "n": int(e.size), "mae": float(np.abs(e).mean())}
     candidatos = [(b, s) for b in bases for s in estiramientos]
     receta = elegir(candidatos, puntajes)
     final = correr_recetas(E, y, vacas, fold, tr, ev, [receta[0]], [receta[1]], agregacion, mlp_rejilla)

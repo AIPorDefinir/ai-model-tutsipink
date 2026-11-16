@@ -1,7 +1,3 @@
-# Modelo 4: ResNet-50 preentrenada en vacas (externa) — candidato principal
-# ResNet-50 de un detector de anca de vacas lecheras (pesos públicos de Nagy et al. 2023, Figshare, CC BY 4.0),
-# congelada, sobre la foto segmentada 512x384; GAP de res5 (2048) con reflejo; regresión con la receta elegida entre
-# 25 por CV anidada dentro del TRAIN. Pesos fuera del repo: variable BCS_PESOS_RESNET50_VACAS.
 nombre: resnet50_vacas
 tipo: embeddings_regresion
 extractor: resnet50_vacas
@@ -9,7 +5,6 @@ entrada: segmentada
 protocolo: laboratorio
 semilla: 2026
 agregacion_vaca: media
-salida_redondeada: true
 cabeza:
   bases: [ridge_min, ridge_1se, ridge_ens1se, ridge_enstop5, mlp]
   estiramientos: [ninguno, afin, inverso, isotonico, pendiente]

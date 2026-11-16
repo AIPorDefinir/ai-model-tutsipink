@@ -1,16 +1,7 @@
-"""Punto de entrada del modelado: corre de punta a punta un modelo descrito por su configuración YAML.
+"""Punto de entrada del modelado: corre las etapas de un modelo descrito por su configuración YAML.
 
   python -m src.modeling.pipeline --config src/modeling/configs/modelo4_resnet50_vacas.yaml
   python -m src.modeling.pipeline --config resnet50_vacas --etapas entrenar evaluar
-  python -m src.modeling.pipeline --config resnet50_vacas --s3        # ingesta directa del bucket
-
-Etapas (en orden; cada una se salta si su salida ya existe, salvo con --forzar):
-  preparar    PySpark: ingesta de vacas.csv + indice_imagenes.csv, validación, filtrado, unión foto-vaca, partición
-  segmentar   PySpark (mapInPandas) + Mask R-CNN: foto segmentada (solo si la entrada es 'segmentada')
-  embeddings  PySpark (mapInPandas) + extractor congelado (Modelos 2, 4 y 5)
-  entrenar    PySpark reparte una tarea por pliegue externo (y por semilla en el Modelo 3); cada tarea elige todo con
-              CV interna del TRAIN y devuelve predicciones por vaca del pliegue evaluado
-  evaluar     PySpark SQL: métricas por vaca, continua y salida redondeada a 0.25
 """
 import argparse
 import json
@@ -84,7 +75,7 @@ def main(argv=None):
     p.add_argument("--etapas", nargs="+", choices=ETAPAS, help="por omisión, todas las que aplican al modelo")
     p.add_argument("--s3", action="store_true", help="ingesta directa del bucket (s3a) en lugar de la copia local")
     p.add_argument("--local", help="carpeta local del dataset (por omisión $BCS_DATASET_LOCAL)")
-    p.add_argument("--protocolo", choices=["laboratorio", "cv5"], help="sobrescribe el protocolo de la configuración")
+    p.add_argument("--protocolo", choices=config.PROTOCOLOS, help="sobrescribe el protocolo de la configuración")
     p.add_argument("--forzar", action="store_true", help="rehacer etapas aunque su salida exista")
     a = p.parse_args(argv)
     cfg = config.cargar_config(a.config)

@@ -1,22 +1,12 @@
-"""Extracción de embeddings congelados por lotes, orquestada con Spark (mapInPandas).
+"""Embeddings congelados por lotes con Spark (mapInPandas); cada foto se promedia con su reflejo horizontal.
 
-Extractores:
-  convnext_tiny   Modelo 2. ConvNeXt-Tiny con pesos ImageNet (Keras), congelada; entrada 384x288; GAP (768).
-  resnet50_vacas  Modelos 4 y 5. ResNet-50 de un detector de anca de vacas lecheras (Nagy et al. 2023, pesos
-                  públicos en Figshare, doi:10.6084/m9.figshare.21372000.v1, CC BY 4.0), congelada; se carga en PyTorch
-                  sin Detectron2; entrada 512x384 (BGR menos la media de píxel del checkpoint); GAP de res5 (2048).
-  color_demo      Solo para la demostración y las pruebas con datos sintéticos: estadísticas de color, sin pesos.
-
-Todos promedian el embedding de la foto y de su reflejo horizontal. Cada partición de Spark carga el extractor una
-vez y procesa sus fotos por lotes; la salida es un Parquet con el índice de la foto y el vector (array<float>),
-particionado por pliegue, en data/spark/embeddings/<extractor>_<entrada>/ (fuera de Git).
+Extractores: convnext_tiny (Modelo 2), resnet50_vacas (Modelos 4 y 5) y color_demo (solo datos sintéticos).
 """
 import numpy as np
 
 from . import config
 
 ESQUEMA = "ruta string, id_vaca string, vista string, fold int, bcs double, emb array<float>"
-EXTRACTORES = ("convnext_tiny", "resnet50_vacas", "color_demo")
 TAMANO_CONVNEXT = (384, 288)
 LOTE = 16
 
@@ -25,7 +15,6 @@ def ruta_embeddings(extractor, entrada):
     return config.EMBEDDINGS / f"{extractor}_{entrada}"
 
 
-# ------------------------------------------------------------------ extractores
 def extractor_color_demo():
     def f(X):
         x = X.astype(np.float32) / 255.0
@@ -55,7 +44,7 @@ def extractor_convnext_tiny():
 
 
 def resnet50_vacas(ruta=None):
-    """ResNet-50 en el formato de Detectron2 (FrozenBN, stride en la 1x1 del primer bloque de cada etapa).
+    """Backbone ResNet-50 del detector de Nagy et al. (2023) con FrozenBN, sin Detectron2.
     Devuelve (red, media de píxel BGR del checkpoint)."""
     import torch
     import torch.nn as nn
@@ -137,8 +126,8 @@ def extractor_resnet50_vacas():
     return f
 
 
-CONSTRUCTORES = {"convnext_tiny": extractor_convnext_tiny, "resnet50_vacas": extractor_resnet50_vacas,
-                 "color_demo": extractor_color_demo}
+EXTRACTORES = {"convnext_tiny": extractor_convnext_tiny, "resnet50_vacas": extractor_resnet50_vacas,
+               "color_demo": extractor_color_demo}
 
 
 def embeber(extractor_fn, jpgs, lote=LOTE):
@@ -151,17 +140,13 @@ def embeber(extractor_fn, jpgs, lote=LOTE):
     return E
 
 
-# ------------------------------------------------------------------ orquestación con Spark
 def _lotes_fn(nombre):
-    cache = {}
-
     def correr(lotes):
-        if "f" not in cache:
-            cache["f"] = CONSTRUCTORES[nombre]()
+        extractor = EXTRACTORES[nombre]()
         for lote in lotes:
             if not len(lote):
                 continue
-            E = embeber(cache["f"], lote["jpg"].tolist())
+            E = embeber(extractor, lote["jpg"].tolist())
             yield lote.drop(columns="jpg").assign(emb=[e.astype(np.float32) for e in E])
     return correr
 

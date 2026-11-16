@@ -1,7 +1,3 @@
-# Modelo 1: CNN propia (modelo base académico)
-# 4 bloques [Conv 3x3 -> BatchNorm -> ReLU -> MaxPool 2x2] (32/64/128/256 filtros) -> GAP -> Dropout 0.3 -> Dense 1.
-# Desde cero, foto original 384x288, Huber (beta 0.25) con peso 1/fotos por vaca, AdamW, reflejo al predecir.
-# Época de paro con un pliegue interno del TRAIN; reentrenamiento con todo el TRAIN. Vaca = promedio de sus fotos.
 nombre: cnn_propia
 tipo: cnn
 variante: cnn_propia
@@ -9,5 +5,4 @@ entrada: original
 protocolo: laboratorio
 semilla: 2026
 agregacion_vaca: media
-salida_redondeada: true
-hiperparametros: {}        # p. ej. {epocas_max: 2} para una prueba corta
+hiperparametros: {}

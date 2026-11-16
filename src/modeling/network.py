@@ -1,3 +1,4 @@
+"""Redes Keras entrenadas de punta a punta: Modelo 1 (CNN propia) y la variante de referencia EfficientNetB0."""
 import io
 import json
 import time
@@ -5,6 +6,7 @@ import time
 import numpy as np
 
 from . import config
+from .metrics import mae_vaca, pesos_vaca
 
 
 def configurar_gpu(dtype="float32"):
@@ -57,7 +59,6 @@ def crear_modelo(hp, centro, pesos="imagenet"):
     if hp["red"] == "cnn_propia":
         base = cnn_propia(alto, ancho)
     elif hp["red"] == "efficientnet_b0":
-        # Referencia del 3 de noviembre: EfficientNetB0 (ImageNet) con ajuste de las últimas n etapas
         base = keras.applications.EfficientNetB0(
             include_top=False, weights=pesos, input_shape=(alto, ancho, 3), pooling="avg"
         )
@@ -118,16 +119,6 @@ def _limpia(tamano):
     return f
 
 
-def pesos_por_foto(id_vaca, tipo="vaca"):
-    id_vaca = np.asarray(id_vaca)
-    if tipo == "foto":
-        w = np.ones(len(id_vaca))
-    else:
-        _, inv, cuenta = np.unique(id_vaca, return_inverse=True, return_counts=True)
-        w = 1.0 / cuenta[inv]
-    return (w / w.mean()).astype(np.float32)
-
-
 def predecir(modelo, X, hp, lote=32):
     import tensorflow as tf
 
@@ -140,13 +131,6 @@ def predecir(modelo, X, hp, lote=32):
     return np.clip(np.concatenate(preds), config.BCS_MIN, config.BCS_MAX)
 
 
-def mae_vaca(id_vaca, y, pred):
-    import pandas as pd
-
-    v = pd.DataFrame({"id_vaca": id_vaca, "y": y, "pred": pred}).groupby("id_vaca")[["y", "pred"]].mean()
-    return float((v["pred"] - v["y"]).abs().mean())
-
-
 def entrenar(hp, X, y, id_vaca, epocas, val=None, semilla=config.SEMILLA, registro=print):
     import keras
     import tensorflow as tf
@@ -154,15 +138,15 @@ def entrenar(hp, X, y, id_vaca, epocas, val=None, semilla=config.SEMILLA, regist
     keras.utils.set_random_seed(semilla)
     gen = np.random.default_rng(semilla)
     y = np.asarray(y, dtype=np.float32)
-    w = pesos_por_foto(id_vaca, hp["peso"])
+    w = pesos_vaca(id_vaca).astype(np.float32)
     modelo = crear_modelo(hp, centro=float(y.mean()))
     cabeza = modelo.get_layer("cabeza").trainable_variables
     ids_cabeza = {id(v) for v in cabeza}
-    cola = [v for v in modelo.trainable_variables if id(v) not in ids_cabeza]
-    variables = cola + cabeza
+    cuerpo = [v for v in modelo.trainable_variables if id(v) not in ids_cabeza]
+    variables = cuerpo + cabeza
     pasos_epoca = int(np.ceil(len(y) / hp["lote"]))
 
-    opt_cola = keras.optimizers.AdamW(hp["lr_cola"], weight_decay=hp["weight_decay"], epsilon=1e-8)
+    opt_cuerpo = keras.optimizers.AdamW(hp["lr_cuerpo"], weight_decay=hp["weight_decay"], epsilon=1e-8)
     opt_cabeza = keras.optimizers.AdamW(hp["lr_cabeza"], weight_decay=hp["weight_decay"], epsilon=1e-8)
     paso = 0
 
@@ -201,11 +185,11 @@ def entrenar(hp, X, y, id_vaca, epocas, val=None, semilla=config.SEMILLA, regist
             cuenta += 1
             if cuenta == por_lote or j == n_micro - 1:
                 factor = min(1.0, (paso + 1) / pasos_epoca)
-                opt_cola.learning_rate = hp["lr_cola"] * factor
+                opt_cuerpo.learning_rate = hp["lr_cuerpo"] * factor
                 opt_cabeza.learning_rate = hp["lr_cabeza"] * factor
                 grads = [g / n_lote for g in acum]
-                opt_cola.apply_gradients(zip(grads[: len(cola)], cola))
-                opt_cabeza.apply_gradients(zip(grads[len(cola) :], cabeza))
+                opt_cuerpo.apply_gradients(zip(grads[: len(cuerpo)], cuerpo))
+                opt_cabeza.apply_gradients(zip(grads[len(cuerpo) :], cabeza))
                 paso += 1
                 acum, n_lote, cuenta = None, 0, 0
         fila = {"epoca": epoca, "perdida": perdida_total / len(y)}

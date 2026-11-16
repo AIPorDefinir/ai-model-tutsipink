@@ -1,15 +1,4 @@
-"""Segmentación de la vaca: Mask R-CNN de COCO (TensorFlow, clase 21 = vaca) y fondo pintado de gris neutro.
-
-La foto segmentada conserva el encuadre de la original; fuera de la máscara (dilatada) el fondo queda en gris neutro.
-Si no hay detección útil, se conserva la foto original y su estado queda registrado (no se descarta ninguna foto).
-
-Orquestación: `segmentar(spark)` lee el Parquet de fotos con Spark y aplica el segmentador por lotes con mapInPandas
-(una tarea a la vez: el modelo ocupa la GPU); escribe photos_segmentada particionado por pliegue y un resumen de
-cobertura agregado con Spark.
-
-Pesos: mask_rcnn_inception_resnet_v2_1024x1024_coco17_gpu-8 (TF2 Detection Model Zoo); se descargan fuera del repo y
-su carpeta saved_model se indica con BCS_SEGMENTADOR.
-"""
+"""Segmentación de la vaca con Mask R-CNN de COCO (clase 21) por lotes con Spark; el fondo queda en gris neutro."""
 import io
 import math
 
@@ -17,8 +6,6 @@ import numpy as np
 
 from . import config
 
-SEGMENTADOR_URL = ("http://download.tensorflow.org/models/object_detection/tf2/20200711/"
-                   "mask_rcnn_inception_resnet_v2_1024x1024_coco17_gpu-8.tar.gz")
 CLASE_VACA = 21
 UMBRAL = 0.5
 UMBRAL_BAJO = 0.3
@@ -40,14 +27,14 @@ def cargar_segmentador(ruta=config.SEGMENTADOR):
     return tf.saved_model.load(str(ruta))
 
 
-def decodificar(blob):
+def decodificar_jpg(blob):
     from PIL import Image
 
     with Image.open(io.BytesIO(blob)) as im:
         return np.asarray(im.convert("RGB"))
 
 
-def codificar(imagen):
+def codificar_jpg(imagen):
     from PIL import Image
 
     out = io.BytesIO()
@@ -120,7 +107,7 @@ def fondo_neutro(imagen, mascara):
 def procesar(modelo, blob):
     """Devuelve (estado, jpg segmentado); si falla, (estado, jpg original)."""
     try:
-        imagen = decodificar(blob)
+        imagen = decodificar_jpg(blob)
     except Exception:
         return "error_decodificacion", blob
     alto, ancho = imagen.shape[:2]
@@ -134,21 +121,16 @@ def procesar(modelo, blob):
         return "sin_mascara", blob
     if float(elegida["mascara"].mean()) < FRACCION_MIN_MASCARA:
         return "mascara_vacia", blob
-    return estado, codificar(fondo_neutro(imagen, elegida["mascara"]))
-
-
-_MODELO = None
+    return estado, codificar_jpg(fondo_neutro(imagen, elegida["mascara"]))
 
 
 def _segmentar_lotes(lotes):
-    global _MODELO
-    if _MODELO is None:
-        from .network import configurar_gpu
+    from .network import configurar_gpu
 
-        configurar_gpu("float32")
-        _MODELO = cargar_segmentador()
+    configurar_gpu("float32")
+    modelo = cargar_segmentador()
     for lote in lotes:
-        estados, jpgs = zip(*(procesar(_MODELO, b) for b in lote["jpg"])) if len(lote) else ((), ())
+        estados, jpgs = zip(*(procesar(modelo, b) for b in lote["jpg"])) if len(lote) else ((), ())
         yield lote.assign(jpg=list(jpgs), estado=list(estados))
 
 

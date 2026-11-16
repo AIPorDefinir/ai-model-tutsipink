@@ -1,22 +1,4 @@
-"""Modelo 3: EVA02 ajuste fino (PyTorch + timm, GPU), ensamble de 5 semillas.
-
-Receta (fija antes de correr):
-- Foto segmentada redimensionada a 392x294 -> EVA02-B/14 (eva02_base_patch14_224.mim_in22k, tamaño dinámico), toda
-  la red entrenable; cabeza = dropout 0.3 + lineal sobre concat(CLS, media de tokens), iniciada en cero con sesgo =
-  BCS medio del TRAIN.
-- Huber (beta 0.25) con peso 1/fotos por vaca; AdamW (wd 0.05), lr de la cabeza 1e-3, 1 época de calentamiento +
-  coseno, lote 8 con gradient checkpointing, 15 épocas, autocast float16; aumentos: reflejo, rotación ±10°, recorte
-  aleatorio (escala 0.85–1) y brillo/contraste ±0.1. Predicción con reflejo horizontal, recortada a [1, 5].
-
-Cada miembro (semilla s, pliegue externo k) es una tarea de Spark:
-- para cada lr del backbone en {1e-5, 3e-5} y cada pliegue interno j del TRAIN: entrena con el resto del TRAIN y,
-  tras cada época, predice las vacas de j -> predicción fuera de pliegue por (lr, época) para cada vaca del TRAIN;
-- elige (lr, época) con menor MAE por vaca fuera de pliegue (empates: menos épocas, lr menor);
-- reentrena con todo el TRAIN y predice las fotos del pliegue evaluado una vez.
-Combinación (en el driver, CPU): foto = media de los miembros; vaca = MEDIANA de sus fotos. La pendiente ±0.25 se
-aplica en el pliegue solo si, anidada sobre los pliegues internos, deja estrictamente más vacas del TRAIN dentro de
-±0.25 que la salida sin pendiente. El pliegue evaluado nunca entra en ninguna elección.
-"""
+"""Modelo 3: ajuste fino completo de EVA02 (PyTorch + timm, GPU), ensamble de 5 semillas combinado por vaca."""
 import json
 import math
 import time
@@ -25,10 +7,10 @@ import numpy as np
 import pandas as pd
 
 from . import config, protocol
+from .metrics import dentro, pesos_vaca, por_vaca
 
-EPS = 1e-9
 RECETA = dict(modelo="eva02_base_patch14_224.mim_in22k", tamano=(392, 294), lrs=[1e-5, 3e-5], epocas=15,
-              lr_cabeza=1e-3, wd=0.05, lote=8, dropout=0.3, beta=0.25, checkpointing=True)
+              lr_cabeza=1e-3, weight_decay=0.05, lote=8, dropout=0.3, huber_beta=0.25, checkpointing=True)
 SEMILLAS = [2026, 2027, 2028, 2029, 2030]
 
 
@@ -100,7 +82,7 @@ def entrenar_evaluar(R, X, y, w, idx_ajuste, idx_eval, lr, epocas, semilla, al_t
     media = torch.tensor(cfg["mean"], device=dev).view(1, 3, 1, 1)
     desv = torch.tensor(cfg["std"], device=dev).view(1, 3, 1, 1)
     opt = torch.optim.AdamW([{"params": red.bb.parameters(), "lr": lr},
-                             {"params": red.cabeza.parameters(), "lr": R["lr_cabeza"]}], weight_decay=R["wd"])
+                             {"params": red.cabeza.parameters(), "lr": R["lr_cabeza"]}], weight_decay=R["weight_decay"])
     base = [lr, R["lr_cabeza"]]
     pasos_epoca = math.ceil(len(idx_ajuste) / R["lote"])
     total = pasos_epoca * epocas
@@ -132,7 +114,7 @@ def entrenar_evaluar(R, X, y, w, idx_ajuste, idx_eval, lr, epocas, semilla, al_t
             with torch.autocast("cuda", dtype=torch.float16):
                 p = red(x)
             wb = wt[b].to(dev)
-            perdida = (F.smooth_l1_loss(p.float(), yt, beta=R["beta"], reduction="none") * wb).sum() / wb.sum()
+            perdida = (F.smooth_l1_loss(p.float(), yt, beta=R["huber_beta"], reduction="none") * wb).sum() / wb.sum()
             opt.zero_grad(set_to_none=True)
             escalador.scale(perdida).backward()
             escalador.step(opt)
@@ -146,39 +128,34 @@ def entrenar_evaluar(R, X, y, w, idx_ajuste, idx_eval, lr, epocas, semilla, al_t
     return pred
 
 
-def medias_vaca(vacas, y, p):
-    f = pd.DataFrame({"c": vacas, "y": y, "p": p}).groupby("c", sort=True)[["y", "p"]].mean()
-    return f.index.to_numpy(), f["y"].to_numpy(), f["p"].to_numpy()
-
-
 def elegir_lr_epoca(tabla):
     """tabla: filas {lr, epoca, mae}. Menor MAE fuera de pliegue; empates: menos épocas, lr menor."""
     return min(tabla, key=lambda r: (round(r["mae"], 6), r["epoca"], r["lr"]))
 
 
 def tarea_miembro(cfg, k, semilla):
-    """Un miembro del ensamble para el pliegue externo k. Guarda su parte en artifacts/ajuste_fino/ y devuelve sus
+    """Un miembro del ensamble para el pliegue externo k. Guarda su parte en config.AJUSTE_FINO y devuelve sus
     predicciones por vaca (mediana de fotos) con salida = miembro_<semilla>."""
-    from .metrics import por_vaca
     from .network import decodificar
     from .tasks import filas_vacas
     from .train import leer_fotos
 
     R = {**RECETA, **cfg.get("receta", {})}
     R["tamano"] = tuple(R["tamano"])
-    esquema = cfg["protocolo"]
+    protocolo = cfg["protocolo"]
     destino = config.AJUSTE_FINO / cfg["nombre"] / f"k{k}_s{semilla}.json"
     destino.parent.mkdir(parents=True, exist_ok=True)
     fotos = leer_fotos(cfg["entrada"])
     X = decodificar(fotos["jpg"].tolist())
     y, vacas, fold = fotos["bcs"].to_numpy(float), fotos["id_vaca"].to_numpy(), fotos["fold"].to_numpy(int)
-    w = 1.0 / pd.Series(vacas).map(pd.Series(vacas).value_counts()).to_numpy(float)
-    ev, tr = protocol.particion(fold, k, esquema)
+    w = pesos_vaca(vacas)
+    ev, tr = protocol.particion(fold, k, protocolo)
     protocol.revisar(vacas, ev, tr)
     t0 = time.time()
     if not destino.exists():
         internos = sorted(set(fold[tr].tolist()))
-        vacas_tr, y_tr, _ = medias_vaca(vacas[tr], y[tr], y[tr])
+        v_tr = por_vaca(pd.DataFrame({"id_vaca": vacas[tr], "bcs": y[tr], "pred": y[tr]}))
+        vacas_tr, y_tr = v_tr["id_vaca"].to_numpy(), v_tr["bcs"].to_numpy()
         curvas = {lr: {e: pd.Series(np.nan, index=vacas_tr) for e in range(1, R["epocas"] + 1)} for lr in R["lrs"]}
         pliegue_vaca = pd.Series(fold[tr], index=vacas[tr]).groupby(level=0).first()
         for lr in R["lrs"]:
@@ -186,8 +163,8 @@ def tarea_miembro(cfg, k, semilla):
                 idx_aj, idx_ev = np.flatnonzero(tr & (fold != j)), np.flatnonzero(tr & (fold == j))
 
                 def al_terminar(ep, p, lr=lr, idx_ev=idx_ev):
-                    c, _, pc = medias_vaca(vacas[idx_ev], y[idx_ev], p)
-                    curvas[lr][ep].loc[c] = pc
+                    v = por_vaca(pd.DataFrame({"id_vaca": vacas[idx_ev], "bcs": y[idx_ev], "pred": p}))
+                    curvas[lr][ep].loc[v["id_vaca"].to_numpy()] = v["pred"].to_numpy()
 
                 entrenar_evaluar(R, X, y, w, idx_aj, idx_ev, lr, R["epocas"], semilla + k, al_terminar)
         tabla = [{"lr": lr, "epoca": e, "mae": float(np.mean(np.abs(curvas[lr][e].loc[vacas_tr].to_numpy() - y_tr)))}
@@ -207,21 +184,20 @@ def tarea_miembro(cfg, k, semilla):
     parte = json.loads(destino.read_text())
     f_ev = fotos[ev].set_index("ruta").loc[parte["eval"]["ruta"]].reset_index()
     v = por_vaca(f_ev.assign(pred=parte["eval"]["pred"])[["id_vaca", "bcs", "pred"]], "mediana")
-    return filas_vacas(v, cfg["nombre"], f"miembro_{semilla}", k, protocol.pliegue_evaluado(k, esquema), y[tr],
+    return filas_vacas(v, cfg["nombre"], f"miembro_{semilla}", k, protocol.pliegue_evaluado(k, protocolo), y[tr],
                        {"eleccion": parte["eleccion"], "semilla": semilla})
 
 
-# ------------------------------------------------------------------ combinación de semillas (CPU)
 def decidir_pendiente(oof, y, j):
     """Pendiente anidada sobre los pliegues internos: se usa solo si deja estrictamente más vacas ±0.25."""
     from .heads import ajustar_pendiente
 
-    n_crudo = int(np.sum(np.abs(oof - y) <= 0.25 + EPS))
+    n_crudo = dentro(oof - y)
     n_anidado = 0
     for jj in np.unique(j):
         m, b, _ = ajustar_pendiente(oof[j != jj], y[j != jj])
         p = np.clip(m + b * (oof[j == jj] - m), config.BCS_MIN, config.BCS_MAX)
-        n_anidado += int(np.sum(np.abs(p - y[j == jj]) <= 0.25 + EPS))
+        n_anidado += dentro(p - y[j == jj])
     m, b, _ = ajustar_pendiente(oof, y)
     return {"usar": n_anidado > n_crudo, "m": m, "b": b, "n_crudo": n_crudo, "n_anidado": n_anidado}
 
@@ -236,7 +212,7 @@ def combinar_partes(partes, fotos_ev):
     d = decidir_pendiente(oof.to_numpy(), y, j)
     pred = np.mean([pd.Series(p["eval"]["pred"], index=p["eval"]["ruta"]).loc[fotos_ev["ruta"]].to_numpy()
                     for p in partes], axis=0)
-    v = fotos_ev.assign(pred=pred).groupby("id_vaca", as_index=False).agg(bcs=("bcs", "first"), pred=("pred", "median"))
+    v = por_vaca(fotos_ev.assign(pred=pred)[["id_vaca", "bcs", "pred"]], "mediana")
     if d["usar"]:
         v["pred"] = np.clip(d["m"] + d["b"] * (v["pred"] - d["m"]), config.BCS_MIN, config.BCS_MAX)
     return v, d

@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from src.modeling import heads, protocol, synthetic
+from src.modeling import heads, metrics, protocol, synthetic
 
 BASES_RAPIDAS = ["ridge_min", "ridge_1se", "ridge_ens1se", "ridge_enstop5"]
 
@@ -17,7 +17,7 @@ def test_ridge_svd_igual_a_forma_cerrada():
 
 
 def test_pesos_vaca_igualan_vacas():
-    w = heads.pesos_vaca(np.array(["a", "a", "a", "b"]))
+    w = metrics.pesos_vaca(np.array(["a", "a", "a", "b"]))
     assert np.isclose(w[:3].sum(), w[3:].sum())
     assert np.isclose(w.mean(), 1.0)
 
@@ -57,8 +57,8 @@ def test_seleccion_anidada_mejora_a_la_media():
     pred, receta, info, puntajes = heads.seleccion_anidada(E, y, vacas, fold, tr, ev, BASES_RAPIDAS)
     assert receta[0] in BASES_RAPIDAS and receta[1] in heads.ESTIRAMIENTOS
     assert len(puntajes) == len(BASES_RAPIDAS) * len(heads.ESTIRAMIENTOS)
-    mae = heads.mae_vaca(vacas[ev], y[ev], pred)
-    mae_media = heads.mae_vaca(vacas[ev], y[ev], np.full(ev.sum(), y[tr].mean()))
+    mae = metrics.mae_vaca(vacas[ev], y[ev], pred)
+    mae_media = metrics.mae_vaca(vacas[ev], y[ev], np.full(ev.sum(), y[tr].mean()))
     assert mae < mae_media
 
 
@@ -77,7 +77,7 @@ def test_el_pliegue_evaluado_no_influye_en_la_eleccion():
 def test_mlp_corre_con_rejilla_minima():
     E, y, vacas, fold = _datos()
     ev, tr = protocol.particion(fold, 0)
-    hp = {**heads.MLP_HP, "max_epochs": 5, "patience": 2}
+    hp = {**heads.MLP_HP, "epocas_max": 5, "paciencia": 2}
     modelo = heads.modelo_mlp(rejilla=heads.MLP_REJILLA[:1], semillas=[0], hp_base=hp)
     pred, oof, info = modelo(E, y, vacas, fold, tr, ev)
     assert pred.shape == (ev.sum(),) and not np.isnan(oof).any()

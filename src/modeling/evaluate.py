@@ -1,8 +1,4 @@
-"""Evaluación por VACA con Spark: continua y salida redondeada a 0.25, lado a lado.
-
-Lee las predicciones por vaca del modelo (data/spark/predictions/<modelo>/, una fila por vaca y salida), calcula con
-Spark SQL las vacas dentro de ±0.25 (n/N), el MAE por vaca y el % dentro de ±0.50, en total y por pliegue, y guarda
-solo AGREGADOS en results/<modelo>/resumen.json (fuera de Git). Las predicciones por vaca nunca salen de data/.
+"""Evaluación por vaca con Spark SQL; guarda solo agregados en $BCS_RESULTADOS/<modelo>/resumen.json.
 
 Uso: python -m src.modeling.evaluate --modelo resnet50_vacas
 """
@@ -13,13 +9,11 @@ from pyspark.sql import DataFrame
 from pyspark.sql import functions as F
 
 from . import config
-
-EPS = 1e-9
+from .metrics import texto
 
 
 def con_redondeo(vacas: DataFrame) -> DataFrame:
-    """Agrega pred_redondeada: múltiplo de 0.25 más cercano, recortado al rango de BCS del TRAIN del pliegue
-    (misma regla que metrics.redondear_025)."""
+    """Agrega pred_redondeada con la misma regla que metrics.redondear_025."""
     r = F.floor(F.col("pred") / config.PASO_BCS + 0.5) * config.PASO_BCS
     return vacas.withColumn("pred_redondeada", F.least(F.greatest(r, F.col("bcs_min_train")), F.col("bcs_max_train")))
 
@@ -28,9 +22,9 @@ def _agregados(col_pred, sufijo):
     err = F.abs(F.col(col_pred) - F.col("bcs"))
     return [
         F.count(F.lit(1)).alias("n_vacas"),
-        F.sum(F.when(err <= 0.25 + EPS, 1).otherwise(0)).alias(f"vacas_025{sufijo}"),
+        F.sum(F.when(err <= 0.25 + config.EPS, 1).otherwise(0)).alias(f"vacas_025{sufijo}"),
         F.avg(err).alias(f"mae{sufijo}"),
-        F.avg(F.when(err <= 0.5 + EPS, 100.0).otherwise(0.0)).alias(f"pct_050{sufijo}"),
+        F.avg(F.when(err <= 0.5 + config.EPS, 100.0).otherwise(0.0)).alias(f"pct_050{sufijo}"),
     ]
 
 
@@ -50,11 +44,6 @@ def revisar_cobertura(vacas: DataFrame):
         raise ValueError(f"{dup} vacas evaluadas más de una vez en alguna salida")
 
 
-def texto(fila, sufijo=""):
-    return (f"{fila['vacas_025' + sufijo]}/{fila['n_vacas']} vacas ±0.25 ({fila['pct_025' + sufijo]:.1f} %), "
-            f"MAE {fila['mae' + sufijo]:.3f}, ±0.50 {fila['pct_050' + sufijo]:.1f} %")
-
-
 def evaluar(spark, modelo, salidas=None):
     vacas = spark.read.parquet(str(config.PREDICCIONES / modelo))
     if salidas:
@@ -63,7 +52,7 @@ def evaluar(spark, modelo, salidas=None):
     revisar_cobertura(vacas)
     total = metricas(vacas).toPandas()
     pliegues = metricas(vacas, ("modelo", "salida", "fold")).toPandas().sort_values(["salida", "fold"])
-    elecciones = (vacas.select("salida", "k", "info").distinct().toPandas().sort_values(["salida", "k"]))
+    elecciones = vacas.select("salida", "k", "info").distinct().toPandas().sort_values(["salida", "k"])
     carpeta = config.RESULTADOS / modelo
     carpeta.mkdir(parents=True, exist_ok=True)
     resumen = {

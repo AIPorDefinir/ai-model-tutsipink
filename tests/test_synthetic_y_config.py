@@ -1,4 +1,5 @@
 import re
+import tokenize
 from pathlib import Path
 
 import numpy as np
@@ -40,7 +41,7 @@ def test_cinco_modelos_numerados():
 
 
 PROHIBIDAS = re.compile(r"\baccuracy\b|\bprecisi[oó]n\b", re.IGNORECASE)
-CODIGOS = re.compile(r"\bM\d\d[a-z]?\b|\+R\b")  # códigos internos del laboratorio
+CODIGOS = re.compile(r"\bM\d\d[a-z]?\b|\+R\b")
 
 
 def _archivos():
@@ -60,3 +61,12 @@ def test_codigos_de_laboratorio_solo_en_el_anexo():
         if p.name == "README.md" and p.parent.name == "modeling":
             texto = texto.split("## Anexo")[0]
         assert not CODIGOS.search(texto), p
+
+
+def test_codigo_sin_comentarios():
+    for p in (RAIZ / "src/modeling").rglob("*.py"):
+        with p.open(encoding="utf-8") as f:
+            comentarios = [t for t in tokenize.generate_tokens(f.readline) if t.type == tokenize.COMMENT]
+        assert not comentarios, (p, comentarios[0].start)
+    for p in (RAIZ / "src/modeling/configs").glob("*.yaml"):
+        assert "#" not in p.read_text(encoding="utf-8"), p

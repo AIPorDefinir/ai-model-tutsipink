@@ -1,29 +1,18 @@
-"""Modelo 5: clasificación por clases BCS (logística multiclase sobre la rejilla de 0.25).
-
-- Entrada: los mismos embeddings congelados del Modelo 4 (ResNet-50 preentrenada en vacas, foto segmentada).
-- Clases: múltiplos de 0.25 que cubren el rango de BCS del TRAIN del pliegue externo. Una vaca cuyo BCS cae entre dos
-  clases (p. ej. x.125, promedio de dos evaluadores) recibe un objetivo suave repartido entre las dos vecinas
-  (0.5/0.5 en x.125); el error se mide siempre contra su BCS real.
-- Objetivo: C · Σ wᵢ CE(pᵢ, tᵢ) + ½‖W‖² (sin penalizar el sesgo), columnas estandarizadas, L-BFGS en float64;
-  wᵢ = 1 / fotos de la vaca, opcionalmente × peso balanceado por clase.
-- Vaca = media de las probabilidades de sus fotos -> clase más probable, o valor esperado.
-- C ∈ 10^(-4 … 1, paso 0.5) × {sin peso de clase, balanceado}, elegido por CV anidada sobre los pliegues del TRAIN
-  (más vacas ±0.25, luego menor MAE, luego C menor, luego sin peso de clase), por separado para cada decodificación.
-"""
+"""Modelo 5: logística multiclase sobre la rejilla de 0.25 con objetivo suave, elegida por CV anidada del TRAIN."""
 import numpy as np
 import pandas as pd
 
 from . import config
+from .metrics import dentro, pesos_vaca
 
-EPS = 1e-9
 CS = [float(10 ** e) for e in np.arange(-4, 1.01, 0.5)]
 PESOS_CLASE = ["ninguno", "balanceado"]
 DECODIFICACIONES = ("clase_mas_probable", "valor_esperado")
 
 
 def clases_de(y_train, paso=config.PASO_BCS):
-    lo = np.floor(np.min(y_train) / paso + EPS) * paso
-    hi = np.ceil(np.max(y_train) / paso - EPS) * paso
+    lo = np.floor(np.min(y_train) / paso + config.EPS) * paso
+    hi = np.ceil(np.max(y_train) / paso - config.EPS) * paso
     return np.round(np.arange(lo, hi + paso / 2, paso), 4)
 
 
@@ -31,7 +20,7 @@ def objetivos_suaves(y, clases):
     T = np.zeros((len(y), len(clases)))
     for i, v in enumerate(np.asarray(y, float)):
         d = np.abs(clases - v)
-        if d.min() < EPS:
+        if d.min() < config.EPS:
             T[i, d.argmin()] = 1.0
         elif v < clases[0] or v > clases[-1]:
             T[i, d.argmin()] = 1.0
@@ -49,8 +38,7 @@ def ajustar_predecir(X, y, vacas, Xe, C, peso_clase, clases):
     T = objetivos_suaves(y, clases)
     con_masa = T.sum(0) > 0
     T = T[:, con_masa]
-    _, inv, cuenta = np.unique(np.asarray(vacas), return_inverse=True, return_counts=True)
-    w = 1.0 / cuenta[inv]
+    w = pesos_vaca(vacas)
     if peso_clase == "balanceado":
         masa_vaca = pd.DataFrame(T).groupby(np.asarray(vacas)).mean()
         masa = masa_vaca.sum(0).to_numpy()
@@ -88,8 +76,8 @@ def decodificar_vacas(P, vacas, y, clases):
 
 
 def puntaje(p, y):
-    e = np.abs(np.asarray(p) - np.asarray(y))
-    return int((e <= 0.25 + EPS).sum()), float(e.mean())
+    e = np.asarray(p, float) - np.asarray(y, float)
+    return dentro(e), float(np.abs(e).mean())
 
 
 def seleccion_anidada(E, y, vacas, fold, tr, ev, cs=CS, pesos_clase=PESOS_CLASE):

@@ -1,27 +1,25 @@
-"""Métricas por VACA (nunca por foto).
-
-Métrica principal: vacas con |error| <= 0.25, reportadas como n/N (N = vacas evaluadas). Acompañan el MAE por vaca
-y el % de vacas dentro de ±0.50. La salida redondeada a 0.25 se reporta en columna aparte, junto a la continua.
-"""
+"""Métricas por vaca: vacas dentro de ±0.25 (n/N), MAE y % dentro de ±0.50, continuas y con salida redondeada."""
 import numpy as np
 import pandas as pd
 
 from . import config
 
-EPS = 1e-9
-
 
 def redondear_025(pred, bcs_min=config.BCS_MIN, bcs_max=config.BCS_MAX):
-    """Salida redondeada a 0.25: la escala BCS se califica en pasos de 0.25 (Edmonson et al. 1989; Ferguson et al.
-    1994). Redondeo al múltiplo de 0.25 más cercano (medios hacia arriba) y recorte al rango de BCS del TRAIN del
-    pliegue. Regla fija, sin hiperparámetros. Ojo: para etiquetas en la rejilla, equivale a aceptar errores continuos
-    de hasta ~0.375; por eso se reporta aparte y no reemplaza la cifra continua."""
+    """Salida redondeada a 0.25: múltiplo de 0.25 más cercano, recortado al rango de BCS del TRAIN."""
     pred = np.asarray(pred, dtype=float)
     return np.clip(np.floor(pred / config.PASO_BCS + 0.5) * config.PASO_BCS, bcs_min, bcs_max)
 
 
+def pesos_vaca(id_vaca):
+    """Peso por foto = 1 / fotos de su vaca, normalizado a media 1: cada vaca pesa lo mismo."""
+    _, inv, cuenta = np.unique(np.asarray(id_vaca), return_inverse=True, return_counts=True)
+    w = 1.0 / cuenta[inv]
+    return w / w.mean()
+
+
 def por_vaca(fotos, agregacion="media"):
-    """fotos: columnas id_vaca, bcs, pred (y opcionalmente fold). Vaca = media o mediana de sus fotos."""
+    """fotos: id_vaca, bcs, pred (y opcionalmente fold). Vaca = media o mediana de sus fotos."""
     fn = {"media": "mean", "mediana": "median"}[agregacion]
     cols = {"bcs": ("bcs", "first"), "pred": ("pred", fn), "n_fotos": ("pred", "size")}
     if "fold" in fotos:
@@ -29,16 +27,28 @@ def por_vaca(fotos, agregacion="media"):
     return fotos.groupby("id_vaca", as_index=False).agg(**cols)
 
 
+def errores_vaca(id_vaca, y, pred, agregacion="media"):
+    v = por_vaca(pd.DataFrame({"id_vaca": id_vaca, "bcs": y, "pred": pred}), agregacion)
+    return (v["pred"] - v["bcs"]).to_numpy()
+
+
+def mae_vaca(id_vaca, y, pred, agregacion="media"):
+    return float(np.abs(errores_vaca(id_vaca, y, pred, agregacion)).mean())
+
+
+def dentro(errores, tolerancia=0.25):
+    return int((np.abs(np.asarray(errores, float)) <= tolerancia + config.EPS).sum())
+
+
 def resumen(bcs, pred):
-    e = np.abs(np.asarray(pred, float) - np.asarray(bcs, float))
+    e = np.asarray(pred, float) - np.asarray(bcs, float)
     n = int(e.size)
-    n025 = int((e <= 0.25 + EPS).sum())
     return {
         "n_vacas": n,
-        "vacas_025": n025,
-        "pct_025": 100.0 * n025 / n if n else float("nan"),
-        "mae": float(e.mean()) if n else float("nan"),
-        "pct_050": 100.0 * float((e <= 0.5 + EPS).mean()) if n else float("nan"),
+        "vacas_025": dentro(e),
+        "pct_025": 100.0 * dentro(e) / n if n else float("nan"),
+        "mae": float(np.abs(e).mean()) if n else float("nan"),
+        "pct_050": 100.0 * dentro(e, 0.5) / n if n else float("nan"),
     }
 
 
@@ -51,14 +61,6 @@ def tabla(vacas):
     return fila
 
 
-def texto(r):
-    return f"{r['vacas_025']}/{r['n_vacas']} vacas ±0.25 ({r['pct_025']:.1f} %), MAE {r['mae']:.3f}, ±0.50 {r['pct_050']:.1f} %"
-
-
-def errores_vaca(id_vaca, y, pred, agregacion="media"):
-    v = por_vaca(pd.DataFrame({"id_vaca": id_vaca, "bcs": y, "pred": pred}), agregacion)
-    return (v["pred"] - v["bcs"]).to_numpy()
-
-
-def mae_vaca(id_vaca, y, pred, agregacion="media"):
-    return float(np.abs(errores_vaca(id_vaca, y, pred, agregacion)).mean())
+def texto(r, sufijo=""):
+    return (f"{r['vacas_025' + sufijo]}/{r['n_vacas']} vacas ±0.25 ({r['pct_025' + sufijo]:.1f} %), "
+            f"MAE {r['mae' + sufijo]:.3f}, ±0.50 {r['pct_050' + sufijo]:.1f} %")

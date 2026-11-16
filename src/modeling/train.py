@@ -1,11 +1,6 @@
-"""Redes Keras entrenadas de punta a punta (Modelo 1: CNN propia; y la referencia EfficientNetB0 del 3 de noviembre).
+"""Entrenamiento por pliegue de las redes Keras (Modelo 1 y referencia EfficientNetB0).
 
-Protocolo por pliegue externo k (protocol.py): la época de paro se elige con un pliegue interno del TRAIN
-(protocol.pliegue_paro), entrenando con los demás pliegues del TRAIN; luego se reentrena con todo el TRAIN durante esa
-época y se predice el pliegue evaluado una sola vez (con reflejo horizontal). Vaca = promedio de sus fotos.
-
-Uso directo (sin pasar por pipeline.py), p. ej. para la referencia EfficientNet:
-  python -m src.modeling.train --variante b0_last2_all [--pliegues 0 1] [--epocas-max 2]
+Uso directo: python -m src.modeling.train --variante b0_last2_all [--pliegues 0 1] [--epocas-max 2]
 """
 import argparse
 import json
@@ -18,13 +13,13 @@ import pandas as pd
 from . import config, protocol
 
 
-def leer_fotos(entrada="original", vistas="all"):
+def leer_fotos(entrada="original", vistas="todas"):
     import pyarrow.parquet as pq
 
     fotos = pq.read_table(str(config.fotos_parquet(entrada)), partitioning="hive").to_pandas()
     fotos["fold"] = fotos["fold"].astype(int)
     fotos["id_vaca"] = fotos["id_vaca"].astype(str)
-    if vistas != "all":
+    if vistas != "todas":
         fotos = fotos[fotos["vista"] == vistas]
     return fotos.sort_values(["id_vaca", "vista", "ruta"]).reset_index(drop=True)
 
@@ -35,12 +30,11 @@ def tarea_cnn(cfg, k):
     from .tasks import filas_vacas
 
     hp = config.hiperparametros(cfg.get("variante", "cnn_propia"), **cfg.get("hiperparametros", {}))
-    esquema = cfg["protocolo"]
+    protocolo = cfg["protocolo"]
     semilla = int(cfg["semilla"]) + k
-    logs = config.ARTEFACTOS / "logs"
-    logs.mkdir(parents=True, exist_ok=True)
+    config.REGISTROS.mkdir(parents=True, exist_ok=True)
     nombre = f"{cfg['nombre']}_k{k}"
-    with open(logs / f"{nombre}.log", "w") as archivo_log:
+    with open(config.REGISTROS / f"{nombre}.log", "w") as archivo_log:
         def registro(msg):
             print(f"[{nombre}] {msg}", flush=True)
             archivo_log.write(msg + "\n")
@@ -52,9 +46,9 @@ def tarea_cnn(cfg, k):
         fotos = leer_fotos(cfg["entrada"], hp["vistas"])
         X = network.decodificar(fotos["jpg"].tolist())
         fold, vacas, y = fotos["fold"].to_numpy(), fotos["id_vaca"].to_numpy(), fotos["bcs"].to_numpy(float)
-        ev, tr = protocol.particion(fold, k, esquema)
+        ev, tr = protocol.particion(fold, k, protocolo)
         protocol.revisar(vacas, ev, tr)
-        paro = protocol.pliegue_paro(k, esquema)
+        paro = protocol.pliegue_paro(k, protocolo)
         ival = tr & (fold == paro)
         itr = tr & ~ival
         _, mejor_epoca, historia = network.entrenar(
@@ -68,14 +62,14 @@ def tarea_cnn(cfg, k):
                 "mae_vaca_paro": min(h["mae_vaca_val"] for h in historia), "semilla": semilla,
                 "segundos": round(time.time() - t0)}
         registro(f"listo: {json.dumps(info)}")
-    return filas_vacas(v, cfg["nombre"], "continua", k, protocol.pliegue_evaluado(k, esquema), y[tr], info)
+    return filas_vacas(v, cfg["nombre"], "continua", k, protocol.pliegue_evaluado(k, protocolo), y[tr], info)
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("--variante", required=True, choices=list(config.VARIANTES))
+    p.add_argument("--variante", required=True, choices=list(config.VARIANTES_RED))
     p.add_argument("--pliegues", type=int, nargs="+", default=list(range(config.K)))
-    p.add_argument("--protocolo", default="laboratorio", choices=list(protocol.ESQUEMAS))
+    p.add_argument("--protocolo", default="laboratorio", choices=list(config.PROTOCOLOS))
     p.add_argument("--epocas-max", type=int, help="solo para pruebas cortas")
     p.add_argument("--microlote", type=int)
     p.add_argument("--dtype", choices=["float32", "mixed_float16", "mixed_bfloat16"])

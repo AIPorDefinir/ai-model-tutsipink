@@ -1,23 +1,23 @@
 import numpy as np
 import pytest
 
-from src.modeling import protocol
+from src.modeling import config, protocol
 
 
-@pytest.mark.parametrize("esquema", protocol.ESQUEMAS)
-def test_cada_vaca_se_evalua_una_vez(esquema):
+@pytest.mark.parametrize("protocolo", config.PROTOCOLOS)
+def test_cada_vaca_se_evalua_una_vez(protocolo):
     fold = np.repeat(np.arange(5), 7)
     evaluadas = np.zeros(fold.size, int)
     for k in range(5):
-        ev, tr = protocol.particion(fold, k, esquema)
+        ev, tr = protocol.particion(fold, k, protocolo)
         assert not (ev & tr).any()
-        assert set(fold[ev]) == {protocol.pliegue_evaluado(k, esquema)}
-        assert protocol.pliegue_paro(k, esquema) in set(fold[tr])
+        assert set(fold[ev]) == {protocol.pliegue_evaluado(k, protocolo)}
+        assert protocol.pliegue_paro(k, protocolo) in set(fold[tr])
         evaluadas += ev
     assert (evaluadas == 1).all()
 
 
-def test_esquema_laboratorio_deja_fuera_el_pliegue_k():
+def test_protocolo_laboratorio_deja_fuera_el_pliegue_k():
     fold = np.arange(5)
     ev, tr = protocol.particion(fold, 2, "laboratorio")
     assert fold[ev].tolist() == [3]
@@ -25,7 +25,7 @@ def test_esquema_laboratorio_deja_fuera_el_pliegue_k():
     assert protocol.pliegue_paro(2, "laboratorio") == 4
 
 
-def test_esquema_cv5_usa_los_otros_cuatro():
+def test_protocolo_cv5_usa_los_otros_cuatro():
     ev, tr = protocol.particion(np.arange(5), 2, "cv5")
     assert np.arange(5)[ev].tolist() == [2]
     assert tr.sum() == 4

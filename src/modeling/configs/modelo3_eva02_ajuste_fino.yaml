@@ -1,7 +1,3 @@
-# Modelo 3: EVA02 ajuste fino
-# EVA02-B/14 (timm) ajustada completa sobre la foto segmentada (392x294); 5 semillas; lr y época por CV interna del
-# TRAIN en cada semilla; foto = media de las semillas, vaca = mediana de sus fotos; pendiente ±0.25 solo si mejora
-# estrictamente la CV interna anidada. Necesita GPU (PyTorch + timm).
 nombre: eva02_ajuste_fino
 tipo: ajuste_fino
 entrada: segmentada
@@ -9,6 +5,5 @@ protocolo: laboratorio
 semilla: 2026
 semillas: [2026, 2027, 2028, 2029, 2030]
 agregacion_vaca: mediana
-salida_redondeada: true
-salidas: [continua]        # los miembros por semilla quedan guardados aparte (salida=miembro_<semilla>)
-receta: {}                 # sobrescribe valores de finetune.RECETA si hiciera falta
+salidas: [continua]
+receta: {}

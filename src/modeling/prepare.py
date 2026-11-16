@@ -1,17 +1,6 @@
-"""Ingesta y preparación con PySpark.
+"""Ingesta, validación, filtrado de fotos usables, unión foto-vaca y partición por pliegue con PySpark.
 
-Lee del bucket (s3a) o de una copia local el índice de fotos (indice_imagenes.csv) y el catálogo de vacas (vacas.csv)
-de la versión del 5 de noviembre del dataset y:
-  1. filtra las fotos usables (usar_en_entrenamiento = 'si') y las vacas elegibles (en_entrenamiento = 'si');
-  2. une foto y vaca por id_vaca (el pliegue y el BCS de entrenamiento salen de vacas.csv y se cotejan con el índice);
-  3. valida: columnas, una etiqueta y un pliegue por vaca, vistas válidas, BCS en escala, pliegues 0..4 todos con
-     vacas, rutas sin duplicados y mismas vacas en los dos archivos;
-  4. une con los binarios de las fotos (formato binaryFile de Spark), las reduce a 512 px por lado con un pandas_udf y
-     escribe data/spark/photos/ en Parquet particionado por pliegue (fuera de Git).
-
-Uso:
-  python -m src.modeling.prepare                 # copia local en $BCS_DATASET_LOCAL (por omisión data/dataset_bcs)
-  python -m src.modeling.prepare --s3            # directo del bucket: s3a://$S3_BUCKET/$BCS_PREFIJO/
+Uso: python -m src.modeling.prepare [--s3] [--local CARPETA]
 """
 import argparse
 import io
