@@ -84,6 +84,9 @@ Cada corrección que salió de la retroalimentación se trabaja en un issue, y l
 | Big Data | Cinco V y mediciones de tiempo, CPU y memoria, relación con CRISP-DM, evidencia del ETL y de la validación k-fold, y flujo de datos del almacenamiento | [#123](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/123) | Atendida |
 
 ## Resultados y entrega del proyecto
+
+El código fuente de la aplicación web, que usa el Modelo 5 para estimar el BCS a partir de fotos, está en el repositorio [aitutsipink-app](https://github.com/AIPorDefinir/aitutsipink-app). Ese repositorio no incluye el modelo, las fotos ni datos del CAETEC.
+
 Pendiente...
 
 ## Módulo de Big Data
