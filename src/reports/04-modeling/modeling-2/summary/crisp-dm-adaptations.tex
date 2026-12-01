@@ -1,0 +1,6 @@
+\section*{Adaptaciones a la metodología CRISP-DM}
+\addcontentsline{toc}{section}{Adaptaciones a la metodología CRISP-DM}
+
+Conservamos las cuatro tareas de la fase de Modelado de CRISP-DM y sus salidas, en el mismo orden y con el mismo nombre, y adaptamos su ejecución a un problema con varias fotos por vaca y pocas vacas. En lugar de elegir una sola técnica desde el inicio, comparamos familias de modelos contra un modelo base en iteraciones, lo que nos llevó a las redes preentrenadas congeladas y después a la clasificación de nuestro mejor modelo.
+
+Trabajamos con tres conjuntos por vaca: las decisiones se toman con validación cruzada interna dentro del entrenamiento, la validación solo mide y sirve como verificación intermedia, y la prueba, que el modelo no ve al entrenar ni al decidir, da la cifra de cierre. Cada experimento se fija antes de mirar su resultado, la métrica es por vaca y se reporta como n/76, y algunas revisiones regresaron a Preparación de Datos (segmentación del fondo y recorte de anca), algo que CRISP-DM nos permite hacer.

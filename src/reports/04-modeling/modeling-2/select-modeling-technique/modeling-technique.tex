@@ -1,0 +1,5 @@
+\subsection{Técnica de modelado}
+
+Empezamos con regresión supervisada sobre fotos RGB, en la que el modelo predice el BCS y la calificación de la vaca es el promedio de sus fotos. La regresión respeta que equivocarse por 0.25 es menos grave que por 1.0, pero sus predicciones se concentraban en el centro de la escala. Por eso pasamos a tratar el BCS como clases de cuarto de punto, que es la técnica de nuestro mejor modelo.
+
+El Modelo 5 (el mejor modelo) estima la probabilidad de cada una de las 17 clases posibles, de 1.00 a 5.00 en pasos de 0.25, y obtiene la calificación con una de dos lecturas, el valor esperado redondeado a 0.25 o la clase más probable. El valor esperado conserva el orden de la escala, mientras que la clase más probable entrega la categoría con mayor respaldo, y la elección entre ambas se hace con datos de entrenamiento.

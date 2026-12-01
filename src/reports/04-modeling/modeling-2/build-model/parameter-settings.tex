@@ -1,0 +1,30 @@
+\subsection{Arquitectura del Modelo 5}
+
+El Modelo 5 toma la foto sin fondo, segmentada con Mask R-CNN y llevada a $512\times384$, y la pasa por la ResNet-50 entrenada con fotos de anca de vacas lecheras y mantenida congelada, que extrae una representación latente de 2048 dimensiones por foto, promediada con la de la foto volteada. Sobre ella entrenamos una cabeza softmax sobre 17 clases, cada foto pesa 1 entre el número de fotos de su vaca y la calificación de la vaca sale del promedio de las probabilidades de sus fotos.
+
+\begin{table}[H]
+  \centering
+  \small
+  \caption{Componentes del Modelo 5.}
+  \label{tab:componentes-modelo5}
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.25\textwidth}>{\raggedright\arraybackslash}X}
+    \toprule
+    Componente & Configuración del Modelo 5 \\
+    \midrule
+    Red base & ResNet-50 de \textcite{nagy2023}, congelada, entrada $512\times384$ sin fondo \\
+    Representación latente & 2048 dimensiones por foto, promediada con la foto volteada \\
+    Cabeza & Softmax sobre 17 clases (1.00 a 5.00 en pasos de 0.25) \\
+    Lectura & Valor esperado redondeado a 0.25 o clase más probable \\
+    Elección & Lectura y peso de clases por validación cruzada interna de 3 pliegues \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/modelo5}
+  \caption{Arquitectura del Modelo 5, dibujada con visualkeras a partir del modelo guardado.}
+  \label{fig:modelo5}
+\end{figure}
+
+En la corrida final, la validación cruzada interna eligió el valor esperado en las rotaciones 0 a 3 y la clase más probable en la rotación 4.

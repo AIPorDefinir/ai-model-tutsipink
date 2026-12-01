@@ -1,0 +1,35 @@
+Queremos saber cómo calificaría el modelo a vacas que nunca vio, por lo que separamos a las vacas y no a las fotos, y todas las fotos de una vaca quedan siempre del mismo lado.
+
+\subsection{Partición en entrenamiento, validación y prueba}
+
+Las 76 vacas con BCS están repartidas en 5 pliegues fijos por vaca (16/15/15/15/15), tomados de la columna \texttt{fold} del índice; las vacas se ordenan por BCS e id y se asignan en round-robin con semilla 2026. En cada rotación $k$, tres pliegues forman el entrenamiento, otro pliegue la validación y el pliegue $k$ es la prueba.
+
+\begin{table}[H]
+  \centering
+  \small
+  \caption{Papel de cada pliegue en las cinco rotaciones.}
+  \label{tab:rotaciones}
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.12\textwidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X}
+    \toprule
+    Rotación $k$ & Entrenamiento (decide con validación cruzada interna) & Validación (solo mide) & Prueba (cierre de la evaluación) \\
+    \midrule
+    0 & 2, 3, 4 & 1 & 0 \\
+    1 & 0, 3, 4 & 2 & 1 \\
+    2 & 0, 1, 4 & 3 & 2 \\
+    3 & 0, 1, 2 & 4 & 3 \\
+    4 & 1, 2, 3 & 0 & 4 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Como cada pliegue aparece una vez como prueba y una vez como validación, al juntar las 5 rotaciones obtenemos una calificación de prueba y otra de validación para cada una de las 76 vacas. Al inicio se trabajó con una copia de 66 vacas, pero cuando el bucket se actualizó el 5 de noviembre todas las cifras se recalcularon con las 76.
+
+En el Modelo 5 todas las decisiones, es decir, la lectura, la regularización y el peso de clases, se toman con validación cruzada interna de 3 pliegues dentro del entrenamiento de cada rotación. Cada combinación se ajusta con dos de esos pliegues y predice el tercero, y gana la que deja más vacas dentro de $\pm0.25$, con desempate por menor MAE y opción más simple; después la cabeza se reajusta con todo el entrenamiento y se guarda, y con esa misma cabeza se predicen la validación y la prueba.
+
+\subsection{Métricas}
+
+La métrica principal es el porcentaje de vacas dentro de $\pm0.25$ de la calificación del experto, reportado como n/76, y la meta es acertar el BCS de al menos 70\,\% de las vacas, es decir, 54/76. Como apoyo usamos el MAE por vaca, el RMSE, el sesgo medio, el porcentaje dentro de $\pm0.50$ (meta de al menos 90\,\%) y el desglose por extremos de BCS.
+
+\subsection{¿Por qué se redondea la salida a 0.25?}
+
+El BCS de vacas Holstein se califica de 1 a 5 con incrementos de 0.25: \textcite{edmonson1989} describen cada zona del cuerpo en esa escala y \textcite{ferguson1994} confirman que los evaluadores asignan el BCS en pasos de 0.25, de modo que un experto nunca emite 3.13, sino 3.00 o 3.25. Los estudios de calificación automática, como \textcite{yukun2019} y \textcite{nagy2023}, reportan igualmente el porcentaje de vacas dentro de 0.25 y de 0.50, y \citeauthor{nagy2023} trabajan directamente con clases de cuarto de punto. En el Modelo 5 ambas lecturas caen sobre esa rejilla, mientras que en los modelos de regresión reportamos la cifra continua junto a la redondeada, porque redondear amplía la ventana efectiva de acierto hasta unos 0.375.

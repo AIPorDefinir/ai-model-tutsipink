@@ -1,0 +1,3 @@
+\subsection{Parámetros revisados}
+
+Adoptamos la foto sin fondo, segmentada con Mask R-CNN, frente a la foto original y al recorte de anca y cola, y pasamos de una regresión ridge fija a 25 recetas con selección anidada, junto con estiramiento de la salida y pesos por rango para corregir la concentración en el centro. El ajuste fino con varias semillas no se terminó por su costo de unas 18 horas, y los pesos públicos de la ResNet-50 entrenada con fotos de anca de vacas lecheras nos llevaron, sobre esa misma red, a la clasificación por cuartos de punto del Modelo 5.
