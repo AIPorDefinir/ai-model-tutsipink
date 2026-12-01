@@ -1,0 +1,3 @@
+\subsection{Modelo final}
+
+El modelo final es el Modelo 5, es decir, la ResNet-50 de Nagy congelada con una representación latente de 2048 dimensiones y una cabeza softmax sobre 17 clases, entrenada con las 76 vacas y leída con el valor esperado redondeado a 0.25. Lo elegimos en validación con la regla del protocolo, donde deja 59/76 vacas dentro de $\pm0.25$ (77.6\,\%), 71/76 (93.4\,\%) dentro de $\pm0.50$ y MAE de 0.214, y la prueba, con 56/76 (73.7\,\%), 73/76 (96.1\,\%) y MAE de 0.227, confirma que cumple los criterios de éxito en un grupo de vacas que no intervino en la elección. Es el modelo que queda guardado en el repositorio del equipo y el que carga la aplicación web.

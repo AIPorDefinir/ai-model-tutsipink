@@ -1,0 +1,25 @@
+\subsection{Modelos de comparación}
+
+Antes del Modelo 5 entrenamos cuatro modelos de referencia: una CNN propia que aprende desde cero y es el modelo base, dos redes preentrenadas congeladas con una cabeza elegida entre 25 recetas, y un EVA02 con ajuste fino que se lanzó pero no se terminó por su costo de cómputo.
+
+\begin{table}[H]
+  \centering
+  \small
+  \caption{Modelos de comparación y Modelo 5.}
+  \label{tab:modelos}
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.34\textwidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X}
+    \toprule
+    Modelo & Entrada & Qué se entrena \\
+    \midrule
+    Modelo 1: CNN propia & Foto original $384\times288$ & Toda la red (4 bloques de 32/64/128/256 filtros) \\
+    \addlinespace
+    Modelo 2: ConvNeXt-Tiny congelado & Foto sin fondo $384\times288$ & Solo la cabeza \\
+    \addlinespace
+    Modelo 3: EVA02 con ajuste fino (no terminado) & Foto sin fondo $392\times294$ & Toda la red, 5 semillas \\
+    \addlinespace
+    Modelo 4: ResNet-50 de vacas congelada & Foto sin fondo $512\times384$ & Solo la cabeza \\
+    \addlinespace
+    Modelo 5: clasificación del BCS & Representación latente de la ResNet-50 de vacas & Cabeza softmax de 17 clases \\
+    \bottomrule
+  \end{tabularx}
+\end{table}

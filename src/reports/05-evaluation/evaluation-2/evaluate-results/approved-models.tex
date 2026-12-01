@@ -1,0 +1,32 @@
+\subsection{Modelos aprobados}
+
+De los cinco modelos que reportamos en la etapa de Modelado, elegimos el Modelo 5 con la validación. El protocolo establece que gana el modelo que deja más vacas dentro de $\pm0.25$ del experto y, si hay empate, el de menor MAE, mientras que la prueba solo cierra la evaluación.
+
+El modelo base, es decir, la CNN propia, deja 40/76 vacas (52.6\,\%) dentro de $\pm0.25$ tanto en validación como en prueba, con MAE de 0.339, así que no alcanza la meta de 70\,\%. El Modelo 2 sí cumple las metas, con 56/76 vacas (73.7\,\%) en validación y 54/76 (71.1\,\%) en prueba, pero en validación queda 3 vacas y 0.036 de MAE por detrás del Modelo 5. El modelo EVA02 con ajuste fino no cuenta con resultados suficientes para realizar una comparación válida, porque su entrenamiento se interrumpió por su costo de cómputo, así que lo reportamos como experimento inconcluso y no puede aprobarse ni descartarse por su desempeño predictivo.
+
+A continuación tenemos una tabla comparativa de los modelos con su salida redondeada a 0.25, separada en validación, que es donde se toma la decisión, y prueba, que cierra la evaluación:
+
+\begin{table}[H]
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{3pt}
+  \caption{Comparación de los modelos en validación y en prueba sobre las 76 vacas.}
+  \label{tab:modelos}
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.115\textwidth}>{\raggedright\arraybackslash}p{0.115\textwidth}>{\raggedright\arraybackslash}p{0.095\textwidth}>{\raggedright\arraybackslash}p{0.115\textwidth}>{\raggedright\arraybackslash}p{0.115\textwidth}>{\raggedright\arraybackslash}p{0.095\textwidth}}
+    \toprule
+    Modelo & Validación $\pm0.25$ & Validación $\pm0.50$ & Validación MAE & Prueba $\pm0.25$ & Prueba $\pm0.50$ & Prueba MAE \\
+    \midrule
+    1. CNN propia (modelo base) & 40/76 (52.6\,\%) & 67/76 (88.2\,\%) & 0.339 & 40/76 (52.6\,\%) & 67/76 (88.2\,\%) & 0.339 \\
+    \addlinespace
+    2. ConvNeXt-Tiny congelado & 56/76 (73.7\,\%) & 70/76 (92.1\,\%) & 0.250 & 54/76 (71.1\,\%) & 73/76 (96.1\,\%) & 0.260 \\
+    \addlinespace
+    3. EVA02 con ajuste fino & --- & --- & --- & --- & --- & --- \\
+    \addlinespace
+    4. ResNet-50 de vacas congelada & 57/76 (75.0\,\%) & 68/76 (89.5\,\%) & 0.250 & 59/76 (77.6\,\%) & 72/76 (94.7\,\%) & 0.234 \\
+    \addlinespace
+    \textbf{5. Clasificación del BCS} & \textbf{59/76 (77.6\,\%)} & \textbf{71/76 (93.4\,\%)} & \textbf{0.214} & \textbf{56/76 (73.7\,\%)} & \textbf{73/76 (96.1\,\%)} & \textbf{0.227} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Con el valor esperado redondeado, que es la lectura del modelo final, el Modelo 5 deja en validación 59/76 vacas (77.6\,\%) dentro de $\pm0.25$ y 71/76 (93.4\,\%) dentro de $\pm0.50$, con MAE de 0.214, y en prueba 56/76 (73.7\,\%) y 73/76 (96.1\,\%), con MAE de 0.227. Como el Modelo 5 cumple con nuestros objetivos y criterios de éxito de negocio y minería de datos en ambos conjuntos, y también fue validado por el socio formador, podemos darlo como aprobado.

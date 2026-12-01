@@ -63,7 +63,9 @@ Las fuentes (código, notebooks y LaTeX) están en `src/` y los documentos que s
 | 5. Data Preparation 1 | [Iteración 1](reports/05-data-preparation/data-preparation.pdf) | 15 de noviembre |
 | 6. Modeling 1 | [Iteración 1](reports/06-modeling/modeling.pdf) | 15 de noviembre |
 | 7. Evaluation 1 | [Iteración 1](reports/07-evaluation/evaluation.pdf) | 20 de noviembre |
-| 8. Deployment 1 | [Pendiente](reports/08-deployment/deployment.pdf) | Pendiente |
+| 9. Modeling 2 | [Iteración 2](reports/09-modeling/modeling.pdf) | 30 de noviembre |
+| 10. Evaluation 2 | [Iteración 2](reports/10-evaluation/evaluation.pdf) | 30 de noviembre |
+| 11. Deployment 1 | [Pendiente](reports/11-deployment/deployment.pdf) | Pendiente |
 
 
 Fuentes: LaTeX en [src/reports/](src/reports/), notebooks en [src/notebooks/](src/notebooks/) y código del modelado en [src/modeling/](src/modeling/).
@@ -78,8 +80,8 @@ Cada corrección que salió de la retroalimentación se trabaja en un issue, y l
 |  | Alcance reducido, objetivos de negocio y criterios de éxito modificados, e integración de los entregables | [#51](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/51), [#52](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/52), [#53](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/53), [#54](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/54) | Atendida |
 | 2. Data Understanding | Escala de calificación del BCS en la versión 2 | [#73](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/73) | Atendida |
 |  | Distribuciones de la base de datos y figuras autoexplicativas | [#81](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/81), [#82](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/82) | Pendiente |
-| 4. Modeling | Clasificación contra regresión, ajustes del Modelo 5, estructura del reporte y figuras autoexplicativas | [#83](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/83), [#84](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/84), [#85](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/85), [#86](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/86) | Pendiente |
-| 5. Evaluation | Métricas nuevas y criterio principal, petición de más métricas del socio, figuras y qué falta para mejorar el modelo | [#87](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/87), [#88](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/88), [#89](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/89), [#90](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/90), [#91](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/91), [#92](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/92), [#93](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/93) | Pendiente |
+| 4. Modeling | Clasificación contra regresión, ajustes del Modelo 5, estructura del reporte y figuras autoexplicativas | [#83](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/83), [#84](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/84), [#85](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/85), [#86](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/86) | Atendida |
+| 5. Evaluation | Métricas nuevas y criterio principal, petición de más métricas del socio, figuras y qué falta para mejorar el modelo | [#87](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/87), [#88](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/88), [#89](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/89), [#90](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/90), [#91](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/91), [#92](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/92), [#93](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/93) | Atendida |
 | 6. Deployment | Despliegue en el celular contra la nube | [#94](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/94) | Pendiente |
 | Big Data | Cinco V y mediciones de tiempo, CPU y memoria, relación con CRISP-DM, evidencia del ETL y de la validación k-fold, y flujo de datos del almacenamiento | [#123](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/123) | Atendida |
 
