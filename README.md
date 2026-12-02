@@ -10,51 +10,6 @@ Plan del proyecto: [PVG](https://aipordefinir.github.io/ai-model-tutsipink/), co
 
 La aplicación web del proyecto, CowVision, está en producción en [cowvision.bixku.online](https://cowvision.bixku.online). Ver [Resultados y entrega del proyecto](#resultados-y-entrega-del-proyecto).
 
-## Contenido
-
-- [Estructura del repositorio](#estructura-del-repositorio)
-- [CRISP-DM](#crisp-dm)
-- [Correcciones por retroalimentación](#correcciones-por-retroalimentación)
-- [Resultados y entrega del proyecto](#resultados-y-entrega-del-proyecto)
-- [Módulo de Big Data](#módulo-de-big-data)
-- [Módulo de Privacidad y seguridad de datos](#módulo-de-privacidad-y-seguridad-de-datos)
-- [Contributors](#contributors)
-
-## Estructura del repositorio
-
-Las fuentes (código, notebooks y LaTeX) están en `src/` y los documentos que se entregan, en `reports/`. En `src/reports/` hay una subcarpeta por fase de CRISP-DM o por módulo, y en `reports/` una por iteración de CRISP-DM o por módulo.
-
-```
-├── README.md
-├── LICENSE
-├── requirements.txt                   paquetes del modelado
-├── config/
-│   └── bigdata/                       paquetes y script para exportar la configuración de AWS del módulo de Big Data
-├── docs/                              PVG e imágenes del README
-├── models/                            pesos del Modelo 5 (modelo5_bcs.keras)
-├── reports/                           documentos que se entregan (PDF), una carpeta por iteración
-│   ├── 01-business-understanding/ … 10-evaluation/
-│   ├── 11-deployment/                 Reporte Final Green Frontier
-│   ├── bigdata/                       reporte de Big Data, resultados de los notebooks y muestra ficticia
-│   └── privacidad-datos/              reportes individuales de privacidad
-└── src/                               fuentes
-    ├── modeling/                      código del modelado
-    ├── nlp/                           notebooks de embeddings y transformers
-    ├── bigdata/
-    │   ├── pyspark/                   integración con pandas y con PySpark, y medición
-    │   ├── herramientas/              página para marcar la vista de cada foto
-    │   └── visualizacion/             notebooks individuales y tablero del módulo de Big Data
-    ├── notebooks/
-    │   ├── 02-data-understanding/     notebook vigente y versión anterior en legacy/
-    │   ├── 03-data-preparation/       notebook vigente y versión anterior en legacy/
-    │   └── bigdata/                   comprensión, preparación, validación cruzada y medición (Colab)
-    └── reports/                       fuentes en LaTeX de los reportes
-        ├── 01-business-understanding/ … 05-evaluation/
-        ├── 06-deployment/             Reporte Final Green Frontier
-        ├── bigdata/
-        └── privacidad-datos/
-```
-
 ## CRISP-DM
 
 | Fase | Document | Fecha |
@@ -72,6 +27,36 @@ Las fuentes (código, notebooks y LaTeX) están en `src/` y los documentos que s
 
 
 Fuentes: LaTeX en [src/reports/](src/reports/), notebooks en [src/notebooks/](src/notebooks/) y código del modelado en [src/modeling/](src/modeling/).
+
+## Contenido
+
+- [CRISP-DM](#crisp-dm)
+- [Estructura del repositorio](#estructura-del-repositorio)
+- [Correcciones por retroalimentación](#correcciones-por-retroalimentación)
+- [Resultados y entrega del proyecto](#resultados-y-entrega-del-proyecto)
+- [Módulo de Big Data](#módulo-de-big-data)
+- [Módulo de Privacidad y seguridad de datos](#módulo-de-privacidad-y-seguridad-de-datos)
+- [Contributors](#contributors)
+
+## Estructura del repositorio
+
+Las fuentes (código, notebooks y LaTeX) están en `src/` y los documentos que se entregan, en `reports/`. En `src/reports/` hay una subcarpeta por fase de CRISP-DM o por módulo, y en `reports/` una por iteración de CRISP-DM o por módulo.
+
+```
+├── README.md
+├── LICENSE
+├── requirements.txt                   paquetes del modelado
+├── config/                            paquetes y script para exportar la configuración de AWS del módulo de Big Data
+├── docs/                              PVG e imágenes del README
+├── models/                            pesos del Modelo 5 (modelo5_bcs.keras)
+├── reports/                           documentos que se entregan (PDF), una carpeta por iteración de CRISP-DM o por módulo
+└── src/                               fuentes
+    ├── bigdata/                       integración con pandas y PySpark, página para marcar vistas, notebooks individuales y tablero
+    ├── modeling/                      código del modelado
+    ├── nlp/                           notebooks de embeddings y transformers
+    ├── notebooks/                     notebooks de comprensión y preparación de datos, y de Big Data (Colab)
+    └── reports/                       fuentes en LaTeX de los reportes, una carpeta por fase de CRISP-DM o por módulo
+```
 
 ## Correcciones por retroalimentación
 
