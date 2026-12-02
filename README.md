@@ -6,51 +6,9 @@ Proyecto del reto con el CAETEC: estimar la condición corporal (BCS) de las vac
 
 <sub>Diagrama: Kenneth Jensen, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), vía [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:CRISP-DM_Process_Diagram.png).</sub>
 
-Plan del proyecto: [PVG](https://aipordefinir.github.io/ai-model-tutsipink/)
+Plan del proyecto: [PVG](https://aipordefinir.github.io/ai-model-tutsipink/), con corte al 2 de diciembre de 2026 y 67 tareas.
 
-## Contenido
-
-- [Estructura del repositorio](#estructura-del-repositorio)
-- [CRISP-DM](#crisp-dm)
-- [Correcciones por retroalimentación](#correcciones-por-retroalimentación)
-- [Módulo de Big Data](#módulo-de-big-data)
-- [Módulo de Privacidad y seguridad de datos](#módulo-de-privacidad-y-seguridad-de-datos)
-- [Contributors](#contributors)
-
-## Estructura del repositorio
-
-Las fuentes (código, notebooks y LaTeX) están en `src/` y los documentos que se entregan, en `reports/`. Dentro de cada carpeta hay una subcarpeta por fase de CRISP-DM o por módulo.
-
-```
-├── README.md
-├── LICENSE
-├── requirements.txt                   paquetes del modelado
-├── config/
-│   └── bigdata/                       paquetes y script para exportar la configuración de AWS del módulo de Big Data
-├── docs/                              PVG e imágenes del README
-├── reports/                           documentos que se entregan (PDF)
-│   ├── 01-business-understanding/
-│   ├── 02-data-understanding/
-│   ├── 03-data-preparation/
-│   ├── 04-modeling/
-│   ├── 05-evaluation/
-│   ├── bigdata/                       reporte de Big Data, resultados de los notebooks y muestra ficticia
-│   └── privacidad-datos/              reportes individuales de privacidad
-└── src/                               fuentes
-    ├── modeling/                      código del modelado
-    ├── bigdata/
-    │   ├── pyspark/                   integración con pandas y con PySpark, y medición
-    │   ├── herramientas/              página para marcar la vista de cada foto
-    │   └── visualizacion/             notebook individual del módulo de Big Data
-    ├── notebooks/
-    │   ├── 02-data-understanding/     notebook vigente y versión anterior en legacy/
-    │   ├── 03-data-preparation/       notebook vigente y versión anterior en legacy/
-    │   └── bigdata/                   comprensión, preparación, validación cruzada y medición (Colab)
-    └── reports/                       fuentes en LaTeX de los reportes
-        ├── 01-business-understanding/ … 05-evaluation/
-        ├── bigdata/
-        └── privacidad-datos/
-```
+La aplicación web del proyecto, CowVision, está en producción en [cowvision.bixku.online](https://cowvision.bixku.online). Ver [Resultados y entrega del proyecto](#resultados-y-entrega-del-proyecto).
 
 ## CRISP-DM
 
@@ -65,10 +23,40 @@ Las fuentes (código, notebooks y LaTeX) están en `src/` y los documentos que s
 | 7. Evaluation 1 | [Iteración 1](reports/07-evaluation/evaluation.pdf) | 20 de noviembre |
 | 9. Modeling 2 | [Iteración 2](reports/09-modeling/modeling.pdf) | 30 de noviembre |
 | 10. Evaluation 2 | [Iteración 2](reports/10-evaluation/evaluation.pdf) | 30 de noviembre |
-| 11. Deployment 1 | [Pendiente](reports/11-deployment/deployment.pdf) | Pendiente |
+| 11. Deployment 1 | [Reporte Final Green Frontier](reports/11-deployment/reporte-final-green-frontier.pdf) | 2 de diciembre |
 
 
 Fuentes: LaTeX en [src/reports/](src/reports/), notebooks en [src/notebooks/](src/notebooks/) y código del modelado en [src/modeling/](src/modeling/).
+
+## Contenido
+
+- [CRISP-DM](#crisp-dm)
+- [Estructura del repositorio](#estructura-del-repositorio)
+- [Correcciones por retroalimentación](#correcciones-por-retroalimentación)
+- [Resultados y entrega del proyecto](#resultados-y-entrega-del-proyecto)
+- [Módulo de Big Data](#módulo-de-big-data)
+- [Módulo de Privacidad y seguridad de datos](#módulo-de-privacidad-y-seguridad-de-datos)
+- [Contributors](#contributors)
+
+## Estructura del repositorio
+
+Las fuentes (código, notebooks y LaTeX) están en `src/` y los documentos que se entregan, en `reports/`. En `src/reports/` hay una subcarpeta por fase de CRISP-DM o por módulo, y en `reports/` una por iteración de CRISP-DM o por módulo.
+
+```
+├── README.md
+├── LICENSE
+├── requirements.txt                   paquetes del modelado
+├── config/                            paquetes y script para exportar la configuración de AWS del módulo de Big Data
+├── docs/                              PVG e imágenes del README
+├── models/                            pesos del Modelo 5 (modelo5_bcs.keras)
+├── reports/                           documentos que se entregan (PDF), una carpeta por iteración de CRISP-DM o por módulo
+└── src/                               fuentes
+    ├── bigdata/                       integración con pandas y PySpark, página para marcar vistas, notebooks individuales y tablero
+    ├── modeling/                      código del modelado
+    ├── nlp/                           notebooks de embeddings y transformers
+    ├── notebooks/                     notebooks de comprensión y preparación de datos, y de Big Data (Colab)
+    └── reports/                       fuentes en LaTeX de los reportes, una carpeta por fase de CRISP-DM o por módulo
+```
 
 ## Correcciones por retroalimentación
 
@@ -79,17 +67,19 @@ Cada corrección que salió de la retroalimentación se trabaja en un issue, y l
 | 1. Business Understanding | Alcance, objetivos y criterios de éxito 1 a 1, matriz de riesgos, plan del proyecto, índice de documentos, adaptaciones a CRISP-DM y ortografía | [#26](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/26), [#27](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/27), [#28](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/28), [#29](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/29), [#30](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/30), [#31](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/31), [#32](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/32) | Atendida |
 |  | Alcance reducido, objetivos de negocio y criterios de éxito modificados, e integración de los entregables | [#51](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/51), [#52](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/52), [#53](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/53), [#54](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/54) | Atendida |
 | 2. Data Understanding | Escala de calificación del BCS en la versión 2 | [#73](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/73) | Atendida |
-|  | Distribuciones de la base de datos y figuras autoexplicativas | [#81](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/81), [#82](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/82) | Pendiente |
+|  | Distribuciones de la base de datos y figuras autoexplicativas | [#81](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/81), [#82](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/82) | Atendida |
 | 4. Modeling | Clasificación contra regresión, ajustes del Modelo 5, estructura del reporte y figuras autoexplicativas | [#83](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/83), [#84](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/84), [#85](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/85), [#86](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/86) | Atendida |
 | 5. Evaluation | Métricas nuevas y criterio principal, petición de más métricas del socio, figuras y qué falta para mejorar el modelo | [#87](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/87), [#88](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/88), [#89](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/89), [#90](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/90), [#91](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/91), [#92](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/92), [#93](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/93) | Atendida |
-| 6. Deployment | Despliegue en el celular contra la nube | [#94](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/94) | Pendiente |
+| 6. Deployment | Despliegue de la aplicación web CowVision | [#94](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/94) | Atendida |
 | Big Data | Cinco V y mediciones de tiempo, CPU y memoria, relación con CRISP-DM, evidencia del ETL y de la validación k-fold, y flujo de datos del almacenamiento | [#123](https://github.com/AIPorDefinir/ai-model-tutsipink/issues/123) | Atendida |
 
 ## Resultados y entrega del proyecto
 
-El código fuente de la aplicación web, que usa el Modelo 5 para estimar el BCS a partir de fotos, está en el repositorio [aitutsipink-app](https://github.com/AIPorDefinir/aitutsipink-app). Ese repositorio no incluye el modelo, las fotos ni datos del CAETEC.
+El modelo final es el Modelo 5: la ResNet-50 de vacas congelada, con una representación latente de 2048 dimensiones, y una cabeza softmax que clasifica el BCS en 17 clases (de 1.00 a 5.00 en pasos de 0.25). La calificación de cada vaca es el valor esperado redondeado a 0.25. Sus pesos están en [models/modelo5_bcs.keras](models/modelo5_bcs.keras), el código en [src/modeling/](src/modeling/) y el detalle en el [reporte de Modeling 2](reports/09-modeling/modeling.pdf).
 
-Pendiente...
+CowVision, la aplicación web que usa el Modelo 5 para estimar el BCS a partir de fotos tomadas con el celular, está en producción en [cowvision.bixku.online](https://cowvision.bixku.online). Su código y los pasos para desplegarla (web en Vercel y modelo en AWS) están en el repositorio [AIPorDefinir/cowvision](https://github.com/AIPorDefinir/cowvision), que reemplaza al repositorio archivado [aitutsipink-app](https://github.com/AIPorDefinir/aitutsipink-app). Los pesos del modelo se bajan aparte al desplegar.
+
+La entrega final está en el [Reporte Final Green Frontier](reports/11-deployment/reporte-final-green-frontier.pdf), con sus fuentes en [src/reports/06-deployment/reporte-final-green-frontier/](src/reports/06-deployment/reporte-final-green-frontier/).
 
 ## Módulo de Big Data
 
@@ -124,9 +114,9 @@ Notebooks individuales:
 - [a01199004_oswaldo_hernandez.ipynb](src/bigdata/visualizacion/a01199004_oswaldo_hernandez.ipynb) (A01199004 Oswaldo Hernández).
 - [a01066843_facundo_bautista.ipynb](src/bigdata/visualizacion/a01066843_facundo_bautista.ipynb) (A01066843 Facundo Bautista).
 - [a01711368_alfredo_soto.ipynb](src/bigdata/visualizacion/a01711368_alfredo_soto.ipynb) (A01711368 Alfredo Soto).
-- [a01712408_emiliano_camacho.ipynb](src/bigdata/visualizacion/a01199004_oswaldo_hernandez.ipynb) (A01712408 Emiliano Camacho).
-- [a01352358_iker_mejia.ipynb](src/bigdata/visualizacion/a01199004_oswaldo_hernandez.ipynb) (A01352358 Iker Mejía).
-- [a01711783_jorge_oyoqui.ipynb](src/bigdata/visualizacion/a01199004_oswaldo_hernandez.ipynb) (A01711783 Jorge Oyoqui).
+- [a01712408_emiliano_camacho.ipynb](src/bigdata/visualizacion/a01712408_emiliano_camacho.ipynb) (A01712408 Emiliano Camacho).
+- [a01352358_iker_mejia.ipynb](src/bigdata/visualizacion/a01352358_iker_mejia.ipynb) (A01352358 Iker Mejía).
+- [a01711783_jorge_oyoqui.ipynb](src/bigdata/visualizacion/a01711783_jorge_oyoqui.ipynb) (A01711783 Jorge Oyoqui).
 
 ### Política de datos
 
