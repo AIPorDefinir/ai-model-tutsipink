@@ -1,0 +1,284 @@
+\documentclass[11pt,letterpaper,DIV=12]{scrartcl}
+
+\input{preamble}
+
+\setcounter{tocdepth}{2}
+
+\begin{document}
+
+\input{title}
+
+\tableofcontents
+\clearpage
+
+\section*{Resumen}
+\addcontentsline{toc}{section}{Resumen}
+
+Durante el semestre desarrollamos, junto con Green Frontier, un modelo que estima la condición corporal (BCS) de las vacas del establo a partir de fotografías tomadas con teléfono celular, y una aplicación llamada CowVision para usarlo. En este reporte contamos el proceso completo, desde la definición del problema hasta los resultados, y cerramos con nuestras recomendaciones.
+
+Trabajamos con las fotos y las calificaciones de BCS que se reunieron en dos visitas al establo, el 29 de septiembre y el 14 de octubre de 2026. Con ellas probamos cinco modelos y elegimos el mejor de todos.
+
+El modelo califica bien a la vaca típica del establo, pero tiende a llevar hacia el centro de la escala a las vacas muy flacas y muy gordas, porque en los datos hubo pocas vacas con esas calificaciones. Por eso recomendamos usar nuestra interfaz como apoyo a la evaluación del experto, que conserva la última palabra.
+
+\section{El problema y el objetivo}
+
+\subsection{Por qué importa la condición corporal}
+
+La condición corporal describe cuánta reserva de grasa tiene una vaca. En vacas Holstein se califica de 1 a 5 en pasos de 0.25, observando zonas como la cadera, la base de la cola y las costillas. Una vaca con una condición inadecuada para su etapa de lactancia tiene más riesgo de problemas de salud y de reproducción, así que conviene detectarla a tiempo.
+
+Hoy la calificación la hace un experto que observa a cada vaca. Es un método confiable, aunque toma tiempo y depende de que haya un experto disponible. El establo de Green Frontier tiene alrededor de 160 vacas y ya trabaja con tecnología como los robots de ordeño, por lo que nos preguntamos si un modelo de inteligencia artificial podría apoyar esa calificación.
+
+\subsection{Objetivos y criterios de éxito}
+
+El objetivo que acordamos fue estimar la condición corporal de vacas productoras de leche de forma automatizada a partir de imágenes. Para saber si el modelo cumplía, definimos dos criterios de éxito de negocio y los tradujimos a dos criterios de éxito de minería de datos, como se ve en la tabla 1.
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X}
+    \toprule
+    \textbf{Criterio de negocio} & \textbf{Criterio de minería de datos} \\
+    \midrule
+    CN-1.1. Lograr una estimación promedio consistente con la evaluación de los expertos clínicos del establo. & CMD-1.1. Error absoluto medio (MAE) entre 0.25 y 0.50 puntos de BCS \\
+    \addlinespace
+    CN-1.2. Lograr que la mayoría de vacas evaluadas estén dentro del margen de tolerancia aceptado. & CMD-1.2. Al menos 70\,\% de las vacas a 0.25 o menos del experto, y al menos 90\,\% a 0.50 o menos \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Criterios de éxito del proyecto.}
+  \label{tab:criterios}
+\end{table}
+
+Medimos los resultados por vaca y no por foto, porque varias fotos de la misma vaca no son observaciones independientes y lo que le interesa al establo es la calificación de cada animal.
+
+\subsection{Alcance final}
+
+Al inicio el reto incluía dos problemas, la condición corporal y las colas que se forman en los robots de ordeño. Con el avance del proyecto redujimos el alcance a la condición corporal y decidimos trabajar sólo con fotografías de teléfono celular, sin cámaras 3D ni LiDAR. Los datos de ordeño y colas se revisaron en la fase de Comprensión de los datos, pero no forman parte del modelo final ni de la solución presentada.
+
+\section{Los datos}
+
+\subsection{Visitas y fotografías}
+
+Las fotos se tomaron en las dos visitas con los teléfonos de integrantes de los equipos de la concentración, en su mayoría iPhone. De cada vaca buscamos tres vistas, una posterior alineada con la vaca y tomada desde más arriba, y dos laterales, la izquierda y la derecha.
+
+Después de quitar los archivos repetidos quedaron 625 fotos de 81 vacas, con una mediana de 7 fotos por vaca. Algunas fotos llegaron duplicadas, mal etiquetadas o asignadas a dos vacas, y las corregimos durante la preparación de los datos.
+
+\subsection{Calificaciones de los expertos}
+
+En la primera visita los expertos de Green Frontier calificaron a 25 vacas en una hoja escrita a mano, y en la segunda registraron 83 evaluaciones de 69 vacas en una bitácora. Al juntar las dos fuentes quedaron 110 evaluaciones de 79 vacas, con un BCS entre 2.0 y 3.75 y una mediana de 3.0. Casi todas las vacas están cerca de 3.0 y hay pocas con calificaciones bajas o altas, algo que marcó el resultado del modelo, como explicamos en la sección 4.
+
+Cuando una vaca tenía más de una evaluación, usamos el promedio de todas como su calificación de referencia, porque consideramos correctas las evaluaciones de todos los expertos.
+
+\subsection{Preparación de las fotos}
+
+Para entrenar el modelo revisamos las fotos una por una, marcamos su vista y descartamos las que estaban borrosas, cortadas o tapadas. El conjunto final tiene 580 fotos de 77 vacas, de las cuales 551 fotos de 76 vacas sirven para entrenar, con 257 vistas posteriores, 146 laterales izquierdas y 148 laterales derechas. Además, a cada foto le quitamos el fondo para que el modelo se fije solo en la vaca.
+
+\subsection{Protección de los datos}
+
+Las fotos y las calificaciones de Green Frontier se guardan únicamente en un almacenamiento privado en la nube de Amazon (un bucket de S3) al que solo tiene acceso el equipo, como lo define nuestra política de datos. El código del proyecto está publicado en GitHub, pero sin ninguna foto ni dato del establo.
+
+\section{Cómo construimos el modelo}
+
+Probamos alrededor de 40 variantes de modelos, siempre con la regla de dejar todas las fotos de una vaca del mismo lado, de modo que el modelo se evalúa con vacas que nunca vio. Así medimos cómo calificaría a una vaca nueva del establo.
+
+Partimos de un modelo base, una red neuronal sencilla entrenada desde cero con nuestras fotos (Modelo 1). Después probamos redes que ya habían aprendido a reconocer imágenes a partir de millones de fotos, primero una de uso general (Modelo 2) y luego una entrenada con fotos de vacas lecheras (Modelo 4). También lanzamos el ajuste completo de una red más grande (Modelo 3), que detuvimos sin terminar porque cada corrida tardaba unas 18 horas.
+
+El modelo que elegimos, el Modelo 5, usa la red entrenada con fotos de vacas lecheras y, en lugar de calcular un número directamente, estima la probabilidad de cada una de las 17 calificaciones posibles, de 1.00 a 5.00 en pasos de 0.25. Con esas probabilidades obtiene la calificación esperada y la redondea al cuarto de punto más cercano, que es la escala en la que califica el experto. Cuando una vaca tiene varias fotos, el modelo combina lo que ve en todas para dar una sola calificación.
+
+\section{Resultados y evaluación}
+
+\begin{table}[H]
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X*{2}{>{\raggedright\arraybackslash}p{0.115\textwidth}}>{\raggedright\arraybackslash}p{0.095\textwidth}*{2}{>{\raggedright\arraybackslash}p{0.115\textwidth}}>{\raggedright\arraybackslash}p{0.095\textwidth}}
+    \toprule
+    Modelo & Validación $\pm$0.25 & Validación $\pm$0.50 & Validación MAE & Prueba $\pm$0.25 & Prueba $\pm$0.50 & Prueba MAE \\
+    \midrule
+    1. CNN propia (modelo base) & 40/76 (52.6\,\%) & 67/76 (88.2\,\%) & 0.339 & 40/76 (52.6\,\%) & 67/76 (88.2\,\%) & 0.339 \\
+    \addlinespace
+    2. ConvNeXt-Tiny congelado & 56/76 (73.7\,\%) & 70/76 (92.1\,\%) & 0.250 & 54/76 (71.1\,\%) & 73/76 (96.1\,\%) & 0.260 \\
+    \addlinespace
+    3. EVA02 con ajuste fino & --- & --- & --- & --- & --- & --- \\
+    \addlinespace
+    4. ResNet-50 de vacas congelada & 57/76 (75.0\,\%) & 68/76 (89.5\,\%) & 0.250 & 59/76 (77.6\,\%) & 72/76 (94.7\,\%) & 0.234 \\
+    \addlinespace
+    \textbf{5. Clasificación del BCS} & \textbf{59/76 (77.6\,\%)} & \textbf{71/76 (93.4\,\%)} & \textbf{0.214} & \textbf{56/76 (73.7\,\%)} & \textbf{73/76 (96.1\,\%)} & \textbf{0.227} \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Modelos entrenados y sus resultados}
+  \label{tab:modelos}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.26\textwidth}>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.16\textwidth}}
+    \toprule
+    \textbf{Criterio} & \textbf{Meta / alcance} & \textbf{Resultado} & \textbf{Veredicto} \\
+    \midrule
+    CN-1.1 / CMD 1.1 & Banda de 0.25--0.50 & MAE 0.227 & Se cumple \\
+    \addlinespace
+    CN-1.2 / CMD-1.2 de $\pm$0.25 & $\geq$ 70\,\% (al menos 54/76) & 73.7\% (56/76) & Se cumple \\
+    \addlinespace
+    CN-1.2 / CMD-1.2 de $\pm$0.50 & $\geq$ 90\,\% & 96.1\% (73/76) & Se cumple \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Criterios de éxito con resultados y veredicto}
+  \label{tab:veredicto}
+\end{table}
+
+El Modelo 5 deja en validación 59/76 vacas (77.6\,\%) dentro de $\pm$0.25 y 71/76 (93.4\,\%) dentro de $\pm$0.50, con MAE de 0.214, y en prueba 56/76 (73.7\,\%) y 73/76 (96.1\,\%), con MAE de 0.227. Como el Modelo 5 cumple con nuestros objetivos y criterios de éxito de negocio y minería de datos en ambos conjuntos, y también fue validado por el socio formador, lo dimos como aprobado y es el que utiliza nuestra aplicación para poder hacer predicciones.
+
+Cabe mencionar que el modelo tiende a llevar hacia el centro de la escala las calificaciones de las vacas muy flacas y muy gordas. Ocurre porque en los datos hubo pocas vacas con esas calificaciones, y son justo los casos que más interesan para el manejo del ganado, por lo que el BCS definitivo de esas vacas lo debe confirmar el experto.
+
+\section{Nuestra aplicación CowVision}
+
+\subsection{Cómo se usa}
+
+CowVision es una aplicación web que funciona en computadora y en celular. Cada persona entra con su usuario y contraseña y solo ve sus propias evaluaciones. Las cuentas las crea el administrador desde un panel interno al que no tiene acceso ningún otro usuario.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/inicio-sesion}
+  \caption{Inicio de sesión en CowVision}
+  \label{fig:inicio-sesion}
+\end{figure}
+
+Para evaluar una vaca se siguen tres pasos. Primero se elige el BCS que se espera para esa vaca, después se escribe su ID y al final se suben de una a tres fotos, de cualquier vista y en cualquier orden. Al presionar Evaluar, la aplicación muestra el BCS del modelo junto al esperado, la diferencia entre los dos y si coinciden (diferencia de 0.25 o menos), son cercanos (0.50 o menos) o son diferentes.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/proceso-evaluacion}
+  \caption{Proceso de evaluación}
+  \label{fig:proceso-evaluacion}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/resultados-evaluacion}
+  \caption{Resultados de la evaluación}
+  \label{fig:resultados-evaluacion}
+\end{figure}
+
+Cada resultado lleva el aviso de que CowVision es un modelo predictivo y puede cometer errores, por lo que hay que confirmar los resultados. La primera vez que alguien entra, un tutorial corto le explica los pasos, y la aplicación invita a leer el manual de uso antes de la primera evaluación.
+
+También por petición del socio formador se agregó una sección de práctica para capacitación en BCS a la interfaz. La interfaz muestra una ronda de 10 imágenes de vacas y el usuario debe de asignar un BCS para cada una. En cada evaluación hecha la interfaz muestra si la predicción del usuario es correcta, cercana o incorrecta dependiendo de que tanto se aleja de la predicción hecha por el experto para cada vaca.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/practica-capacitacion}
+  \caption{Práctica para capacitación}
+  \label{fig:practica-capacitacion}
+\end{figure}
+
+\subsection{Dónde funciona y qué pasa con las fotos}
+
+CowVision está en funcionamiento en \url{https://cowvision.bixku.online} y se puede usar desde cualquier computadora o celular con internet. El análisis de las fotos lo hace un servicio de la nube de Amazon que se mantiene encendido y con el modelo listo, por lo que no hay que esperar a que despierte.
+
+Con este servicio, evaluar una foto toma unos 11 segundos. La primera forma de operar que probamos tardaba cerca de 44 segundos, y hasta 3 minutos si llevaba un rato sin usarse. Esa primera forma sigue guardada como respaldo, pero no se utiliza.
+
+Si el servicio se reinicia o se pausa, tarda unos 2 minutos en volver a estar disponible, y durante ese tiempo no se pueden hacer evaluaciones.
+
+Las fotos que se suben se guardan reducidas y sin metadatos, de modo que no conservan, por ejemplo, la ubicación del teléfono. Se borran 30 días después, y el resultado de la evaluación se conserva en el historial. Cada persona puede borrar cualquiera de sus evaluaciones, o todo su historial, en cualquier momento.
+
+\section{Uso, monitoreo y mantenimiento}
+
+Recomendamos empezar con un piloto asistido, en el que el experto del establo usa CowVision como apoyo y confirma cada resultado, sobre todo en vacas con condición corporal baja o alta. Las fotos deben tomarse con las mismas vistas y condiciones con las que entrenamos el modelo, que se describen en el manual.
+
+El sistema revisa por sí solo que el modelo esté listo antes de recibir fotos. Además lleva un registro de las diferencias entre el modelo y el experto.
+
+\section{Costos}
+
+El desarrollo no tuvo costos monetarios importantes. El tiempo del equipo y de los expertos fue una aportación sin pago, el entrenamiento se hizo con equipo propio y todo el software que usamos es de código abierto. En la planeación estimamos un gasto de entre 600 y 700 pesos en transporte por posibles visitas extra.
+
+El esfuerzo del equipo lo registramos en horas en el plan de valor ganado del proyecto.
+
+Operar la aplicación sí tiene un costo, que viene casi todo del servicio de análisis en la nube de Amazon. Las cifras son aproximadas, sin impuestos y al 2 de diciembre de 2026:
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}p{0.26\textwidth}}
+    \toprule
+    \textbf{Situación} & \textbf{Costo al día (USD)} & \textbf{Costo al mes (MXN, aprox.)} \\
+    \midrule
+    Servicio encendido todo el día & 6.11 & 3,598 \\
+    \addlinespace
+    Servicio en pausa (solo queda lo mínimo) & hasta 1.01 & hasta 594 \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Costos de la aplicación}
+  \label{tab:costos}
+\end{table}
+
+El resto de la aplicación usa planes gratuitos o de costo muy bajo.
+
+\section{Cambios respecto al plan original}
+
+Durante el proyecto ajustamos varias decisiones del plan inicial. La tabla 2 resume cada cambio y su motivo.
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X}
+    \toprule
+    \textbf{Cambio} & \textbf{Motivo} \\
+    \midrule
+    Se dejó fuera el problema de las colas en los robots de ordeño & Se redujo el alcance para concentrar el trabajo en la condición corporal, debido a que hacer ambos enfoques tiene un riesgo muy alto por el poco tiempo que tenemos en el semestre. \\
+    \addlinespace
+    Se usaron solo fotografías de celular, sin cámaras 3D ni LiDAR & Las fotos de celular son accesibles para el establo y no requieren equipo especial \\
+    \addlinespace
+    El modelo pasó de calcular un número (regresión) a elegir entre cuartos de punto (clasificación) & Con la regresión, las calificaciones se concentraban en el centro de la escala \\
+    \addlinespace
+    El Modelo 3 no se terminó & Cada corrida tardaba unas 18 horas de cómputo \\
+    \addlinespace
+    Se agregaron métricas a la evaluación & El socio formador pidió más métricas además del MAE \\
+    \addlinespace
+    El análisis de fotos pasó de un servicio que se activa solo al usarse a uno que se mantiene encendido & El primero era demasiado lento y quedaba muy justo de capacidad. Ahora una foto tarda unos 11 segundos en evaluarse \\
+    \addlinespace
+    La aplicación se publicó con varios servicios, no solo en Amazon & La web, la base de datos y las fotos se resolvieron con servicios más sencillos, y Amazon se usa solo para el modelo \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Cambios respecto al plan original.}
+  \label{tab:cambios}
+\end{table}
+
+\section{Recomendaciones}
+
+La más importante es juntar fotos y calificaciones de vacas con una condición corporal menor a 2.5 o mayor a 3.5, que es donde más falla el modelo, y volver a entrenarlo con ellas. Como en los datos hubo pocas vacas flacas y gordas, el modelo las acerca al centro de la escala, y son justo los casos que más importan para el manejo del ganado. Con más ejemplos de ese tipo, sus calificaciones deberían ser más confiables.
+
+En segundo lugar, recomendamos usar la aplicación para comparar las calificaciones del modelo con las del experto y llevar un registro de las diferencias. Así se podrá ver en qué casos el modelo acierta y en cuáles conviene desconfiar, y se tendrá una base real para decidir si vale la pena usarlo.
+
+También es importante tomar siempre las fotos con el mismo protocolo de vistas, distancia y luz, que describimos en el manual de uso. El modelo aprendió con fotos tomadas de cierta manera, y si las condiciones cambian mucho, sus resultados pueden empeorar.
+
+\section*{Anexo A. Glosario}
+\addcontentsline{toc}{section}{Anexo A. Glosario}
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}X}
+    \toprule
+    \textbf{Término} & \textbf{Significado} \\
+    \midrule
+    BCS & Calificación de la condición corporal de una vaca, de 1 a 5 en pasos de 0.25 \\
+    \addlinespace
+    MAE & Error absoluto medio, es decir, cuánto se aleja en promedio la calificación del modelo de la del experto, sin importar si queda arriba o abajo \\
+    \addlinespace
+    Cuarto de punto & Cada paso de 0.25 en la escala del BCS \\
+    \addlinespace
+    Validación & Grupo de vacas que el modelo no vio al entrenar y que se usa para elegir entre modelos \\
+    \addlinespace
+    Prueba & Otro grupo de vacas que el modelo no vio y que solo se usa al final para confirmar el resultado \\
+    \addlinespace
+    Modelo base & El modelo más sencillo, que sirve como punto de comparación para los demás \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Términos usados en el reporte.}
+  \label{tab:glosario}
+\end{table}
+
+\nocite{*}
+\printbibliography[title=Referencias,heading=bibintoc]
+
+\end{document}
