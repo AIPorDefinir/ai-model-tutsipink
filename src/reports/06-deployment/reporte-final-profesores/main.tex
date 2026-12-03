@@ -1,0 +1,394 @@
+\documentclass[11pt,letterpaper,DIV=12]{scrartcl}
+
+\input{preamble}
+
+\setcounter{tocdepth}{2}
+
+\begin{document}
+
+\input{title}
+
+\tableofcontents
+\clearpage
+
+\section*{Resumen}
+\addcontentsline{toc}{section}{Resumen}
+
+Este reporte documenta cómo llevamos el proyecto con CRISP-DM, desde la comprensión del negocio hasta el despliegue. Está dirigido a los profesores, así que se enfoca en las decisiones técnicas, en cómo adaptamos la metodología y en lo que aprendimos, y remite a los reportes de cada fase para el detalle.
+
+El resultado es el Modelo 5, una cabeza de clasificación de 17 clases sobre una ResNet-50 congelada que fue entrenada con fotos de anca de vacas lecheras \parencite{nagy2023} y que recibe las fotos sin fondo, segmentadas con Mask R-CNN. Lo elegimos con validación cruzada por vaca y cerramos su evaluación en un conjunto de prueba que no intervino en ninguna decisión. El modelo se entrega en la aplicación web CowVision (\url{https://cowvision.bixku.online}), hecha en Next.js y servida desde Vercel, con el modelo corriendo en un servicio de AWS ECS Fargate.
+
+En este Modelo 5 se obtuvo un MAE de 0.214 y RMSE de 0.302 en validación; mientras que en prueba se obtuvo un MAE de 0.227 y RMSE de 0.312.
+
+La documentación de la experiencia está en la sección 7, y las reflexiones individuales de cada integrante, en la sección 9.
+
+\section*{Adaptaciones a CRISP-DM}
+\addcontentsline{toc}{section}{Adaptaciones a CRISP-DM}
+
+Conservamos las seis fases de CRISP-DM y sus tareas, y adaptamos su ejecución al proyecto. Business Understanding y Data Understanding tuvieron dos iteraciones, porque el alcance se redujo a mitad del proyecto. Desde Modelado regresamos a Data Preparation para quitar el fondo de las fotos y probar el recorte de anca, algo que la metodología permite. Cada fase se entregó en un solo documento con todas sus tareas, y cada corrección que salió de la retroalimentación se trabajó en un issue del repositorio.
+
+\section{Entregables}
+
+La tabla 1 reúne los entregables del proyecto y dónde se encuentran.
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.36\textwidth}>{\raggedright\arraybackslash}X}
+    \toprule
+    \textbf{Entregable} & \textbf{Dónde} \\
+    \midrule
+    Repositorio principal, con los reportes de cada fase, los notebooks y el código del modelado & \url{https://github.com/AIPorDefinir/ai-model-tutsipink} \\
+    \addlinespace
+    Plan de valor ganado & \url{https://aipordefinir.github.io/ai-model-tutsipink/} \\
+    \addlinespace
+    Reporte del módulo de Big Data & Carpeta reports/bigdata del repositorio principal \\
+    \addlinespace
+    Reportes del módulo de Privacidad y seguridad de datos & Carpeta reports/privacidad-datos del repositorio principal \\
+    \addlinespace
+    Repositorio de la aplicación & \url{https://github.com/AIPorDefinir/cowvision} \\
+    \addlinespace
+    Reporte final para Green Frontier & \url{https://github.com/AIPorDefinir/ai-model-tutsipink/blob/main/reports/11-deployment/reporte-final-green-frontier.pdf} \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Entregables del proyecto.}
+  \label{tab:entregables}
+\end{table}
+
+\section{Desarrollo del proyecto}
+
+\subsection{Fases y fechas}
+
+La tabla 2 muestra las fases en el orden en que las entregamos, con sus iteraciones.
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.2\textwidth}>{\raggedright\arraybackslash}p{0.3\textwidth}}
+    \toprule
+    \textbf{Fase} & \textbf{Iteración} & \textbf{Fecha de entrega} \\
+    \midrule
+    Business Understanding & 1 & 7 de octubre \\
+    Data Understanding & 1 & 2 de noviembre \\
+    Business Understanding & 2 & 12 de noviembre \\
+    Data Understanding & 2 & 15 de noviembre \\
+    Data Preparation & 1 & 15 de noviembre \\
+    Modeling & 1 & 15 de noviembre \\
+    Evaluation & 1 & 20 de noviembre \\
+    Modeling & 2 & 30 de noviembre \\
+    Evaluation & 2 & 30 de noviembre \\
+    Deployment & 1 & 2 de diciembre \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Fases de CRISP-DM y fechas de entrega.}
+  \label{tab:fases}
+\end{table}
+
+\subsection{Seguimiento del trabajo}
+
+Planeamos el proyecto con un plan de valor ganado de 59 tareas, cada una con horas estimadas, puntos de complejidad y responsables, y ligada a un issue de GitHub. El 3 de noviembre ajustamos las horas porque las estimaciones originales eran mucho mayores que las horas reales, y el total planeado bajó de 234.8 a 183.3 horas. Al corte del 17 de noviembre llevábamos 41 tareas terminadas, con 133.8 horas planeadas y 93.7 horas reales.
+
+Al corte final del 2 de diciembre el plan tiene 67 tareas, porque después del 17 de noviembre agregamos 8 tareas de correcciones. Todas las tareas y correcciones, fueron completadas.
+
+\section{Decisiones técnicas por fase}
+
+La tabla 3 resume las decisiones que más pesaron en el resultado y su motivo. El detalle está en el reporte de cada fase.
+
+\begin{table}[H]
+  \centering
+  \footnotesize
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.17\textwidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X}
+    \toprule
+    \textbf{Fase} & \textbf{Decisión} & \textbf{Motivo} \\
+    \midrule
+    Business Understanding & Reducir el alcance al BCS y medirlo con el MAE y con el porcentaje de vacas dentro de $\pm$0.25 y $\pm$0.50 & Son las métricas que reportan los estudios de calificación automática y las que entiende el experto \\
+    \addlinespace
+    Data Understanding & Contar las fotos sin copias con su huella SHA-256 y tratar el BCS como variable ordinal en pasos de 0.25 & Había archivos repetidos con nombres distintos, y los expertos califican en cuartos de punto \\
+    \addlinespace
+    Data Preparation & Etiquetar cada vaca con el promedio de sus evaluaciones y repartir las vacas en 5 pliegues fijos & Todas las evaluaciones se consideran correctas, y las fotos de una vaca no deben quedar en entrenamiento y en prueba a la vez \\
+    \addlinespace
+    Data Preparation & Marcar a mano la vista de cada foto y descartar las que no sirven & Ni los nombres ni los metadatos de las fotos dicen la vista \\
+    \addlinespace
+    Modeling & Separar las decisiones (validación cruzada interna), la selección (validación) y el cierre (prueba) & Las cifras que se eligen viendo el conjunto de evaluación son optimistas \\
+    \addlinespace
+    Modeling & Quitar el fondo con Mask R-CNN y usar redes pre entrenadas congeladas & Con 76 vacas no alcanza para entrenar bien una red desde cero \\
+    \addlinespace
+    Modeling & Pasar de regresión a clasificación en 17 clases con lectura por valor esperado & La regresión concentraba sus predicciones en el centro de la escala \\
+    \addlinespace
+    Evaluation & Aprobar el Modelo 5 para un piloto asistido & Cumple los criterios de éxito, pero falla en los extremos por falta de datos \\
+    \addlinespace
+    Deployment & Aplicación web CowVision en Next.js sobre Vercel, con el modelo en un servicio de AWS ECS Fargate & En Lambda la memoria se limitaba a 3008 MB y una foto tardaba 44 s; en Fargate tarda 11 s \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Decisiones técnicas por fase.}
+  \label{tab:decisiones}
+\end{table}
+
+\section{Resultados del modelado}
+
+\subsection{Comparación de modelos}
+
+Evaluamos a nivel de vaca, con las 76 vacas repartidas en 5 pliegues. En cada rotación tres pliegues entrenan, uno valida y uno prueba, y dentro del entrenamiento todas las decisiones de ajuste se toman con validación cruzada interna de 3 pliegues. Así, cada vaca recibe una calificación de validación y otra de prueba.
+
+\begin{table}[H]
+  \centering
+  \footnotesize
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.15\textwidth}>{\raggedright\arraybackslash}p{0.15\textwidth}>{\raggedright\arraybackslash}p{0.08\textwidth}>{\raggedright\arraybackslash}p{0.08\textwidth}}
+    \toprule
+    \textbf{Modelo} & \textbf{Vacas dentro $\pm$0.25} & \textbf{Vacas dentro $\pm$0.50} & \textbf{MAE} & \textbf{RMSE} \\
+    \midrule
+    Modelo 1: CNN propia (base) & 40/76 (52.6\,\%) & 67/76 (88.2\,\%) & 0.339 & 0.413 \\
+    \addlinespace
+    Modelo 2: ConvNeXt-Tiny congelado & 56/76 (73.7\,\%) & 70/76 (92.1\,\%) & 0.250 & 0.334 \\
+    \addlinespace
+    Modelo 3: EVA02 con ajuste fino & No terminado & --- & --- & --- \\
+    \addlinespace
+    Modelo 4: ResNet-50 de vacas cong. (regresión) & 57/76 (75.0\,\%) & 68/76 (89.5\,\%) & 0.250 & 0.339 \\
+    \addlinespace
+    Modelo 5: Clasificación del BCS & 59/76 (77.6\,\%) & 71/76 (93.4\,\%) & 0.214 & 0.302 \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Resultados de los modelos en validación sobre las 76 vacas.}
+  \label{tab:validacion}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \footnotesize
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.15\textwidth}>{\raggedright\arraybackslash}p{0.15\textwidth}>{\raggedright\arraybackslash}p{0.08\textwidth}>{\raggedright\arraybackslash}p{0.08\textwidth}}
+    \toprule
+    \textbf{Modelo} & \textbf{Vacas dentro $\pm$0.25} & \textbf{Vacas dentro $\pm$0.50} & \textbf{MAE} & \textbf{RMSE} \\
+    \midrule
+    Modelo 1: CNN propia (base) & 40/76 (52.6\,\%) & 67/76 (88.2\,\%) & 0.339 & 0.413 \\
+    \addlinespace
+    Modelo 2: ConvNeXt-Tiny congelado & 54/76 (71.1\,\%) & 73/76 (96.1\,\%) & 0.260 & 0.322 \\
+    \addlinespace
+    Modelo 3: EVA02 con ajuste fino & No terminado & --- & --- & --- \\
+    \addlinespace
+    Modelo 4: ResNet-50 de vacas cong. (regresión) & 59/76 (77.6\,\%) & 72/76 (94.7\,\%) & 0.234 & 0.351 \\
+    \addlinespace
+    Modelo 5: Clasificación del BCS & 56/76 (73.7\,\%) & 73/76 (96.1\,\%) & 0.227 & 0.312 \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Resultados de los modelos en prueba sobre las 76 vacas.}
+  \label{tab:prueba}
+\end{table}
+
+Además del error absoluto y RMSE, medimos la concordancia del Modelo 5 con la calificación de referencia. En prueba obtuvimos un R\textsuperscript{2} de 0.430 (IC de 95\,\% de 0.232 a 0.574), un kappa cuadrático de 0.597 (0.455 a 0.711), un F1 macro de 0.214 y un F1 ponderado de 0.312, mientras que en validación fueron 0.464, 0.613, 0.257 y 0.370 respectivamente, es decir, que el resultado de validación no estaba inflado. El F1 bajo refleja que el modelo casi siempre queda cerca de la clase correcta pero pocas veces en ella, pues 73 de 76 vacas quedan dentro de $\pm$0.50.
+
+\subsection{Logro de objetivos y criterios de éxito}
+
+\begin{table}[H]
+  \centering
+  \footnotesize
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.17\textwidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.17\textwidth}}
+    \toprule
+    \textbf{Objetivo / Criterio} & \textbf{Meta} & \textbf{Resultado del Modelo 5 final} & \textbf{Veredicto} \\
+    \midrule
+    ON-1 (Negocio) & Estimar BCS de vacas lecheras automáticamente a partir de imágenes & CowVision recibe de 1 a 3 fotos RGB y entrega BCS en escala 1.0 a 5.0 (pasos de 0.25) & Cumplido como piloto asistido \\
+    \addlinespace
+    OMD-1 (Minería de datos) & Desarrollar modelo supervisado que estime BCS desde imágenes RGB & Se migró de regresión a clasificación de 17 clases con valor esperado; mantiene la estimación numérica & Cumplido (con adaptación documentada) \\
+    \addlinespace
+    CN-1.1 / CMD-1.1 (MAE) & MAE de 0.50 o menos contra expertos & MAE de 0.214 en validación y de 0.227 en prueba. & Cumple \\
+    \addlinespace
+    CN-1.2 / CMD-1.2 ($\pm$0.25) & Al menos 70\,\% de las vacas & 77.6\,\% (59/76) en validación y 73.7\,\% (56/76) en prueba. & Cumple con lo esperado \\
+    \addlinespace
+    CN-1.2 / CMD-1.2 ($\pm$0.50) & Al menos 90\,\% de las vacas & 93.4\,\% (71/76) en validación y 96.1\,\% (73/76) en prueba. & Cumple contundentemente \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Nivel de logro de los objetivos y criterios de éxito.}
+  \label{tab:logro}
+\end{table}
+
+\subsection{Limitaciones del modelo}
+
+El Modelo 5 comprime los extremos hacia el centro de la escala. En los datos hay pocas vacas con BCS bajo o alto, y el modelo tiende a asignarles calificaciones centrales. En prueba, 62 de sus 76 calificaciones caen entre 2.75 y 3.25 y ninguna queda por debajo de 2.50 ni por encima de 3.75.
+
+\section{Despliegue}
+
+\subsection{Arquitectura de CowVision}
+
+Antes de elegir la arquitectura comparamos correr el modelo en el celular contra correrlo en la nube. Descartamos el celular porque Mask R-CNN y ResNet-50 necesitan cerca de 3 GB de RAM en inferencia y generan un paquete pesado y difícil de mantener en distintos teléfonos.
+
+La aplicación web se llama CowVision y está en producción en \url{https://cowvision.bixku.online}. La interfaz está hecha en Next.js y se sirve desde Vercel, que la vuelve a desplegar cada vez que se integra un cambio en la rama main. Los datos de la aplicación, como las cuentas, se guardan en una base Postgres en Neon, y las fotos en un almacén privado de Vercel Blob. No hay registro público, solo la cuenta administradora puede crear cuentas desde el panel /admin, que para cualquier otro usuario responde 404.
+
+El análisis de las fotos lo hace un servicio aparte en AWS, en la región mx-central-1. Es un contenedor en ECS Fargate con 4 vCPU y 8 GB de memoria, al que Vercel llama por HTTPS en \url{https://modelo.bixku.online} a través de un balanceador de carga. La imagen del contenedor está en ECR e incluye el Modelo 5 en formato .keras y el segmentador Mask R-CNN, con 605 MB de pesos descargados con verificación de SHA-256. Un servidor HTTP pequeño carga el modelo al arrancar, atiende una petición a la vez y valida un token compartido que Vercel envía en cada llamada, y el balanceador solo le manda tráfico cuando la ruta /salud confirma que el modelo ya está cargado. Para cada vaca, el servicio quita el fondo de cada foto con Mask R-CNN, pasa las fotos por el Modelo 5, promedia sus probabilidades y entrega el valor esperado redondeado a 0.25, igual que en Modelado.
+
+La primera versión del servicio era una función de AWS Lambda, que Vercel llamaba con credenciales temporales. La cambiamos a Fargate por 2 límites. La cuenta solo permite 3008 MB de memoria en Lambda y el modelo ya usaba 3000 MB con una sola foto, así que no había margen para tres fotos en una llamada. Además, una foto tardaba 44 segundos con la función caliente y entre 143 y 210 segundos en un arranque en frío, cerca del límite configurado de 280 segundos. En Fargate una foto tarda 11 segundos (tabla 7). La función Lambda sigue desplegada como respaldo, y para volver a ella basta cambiar la dirección del modelo en Vercel y desplegar de nuevo.
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.25\textwidth}>{\raggedright\arraybackslash}p{0.25\textwidth}}
+    \toprule
+    \textbf{Medición} & \textbf{Lambda (3008 MB)} & \textbf{Fargate (4 vCPU, 8 GB)} \\
+    \midrule
+    Una foto con el servicio caliente & 44 s & 11 s \\
+    \addlinespace
+    Arranque en frío o de la tarea & 143 a 210 s & unos 100 s, una sola vez \\
+    \addlinespace
+    Tres fotos en una llamada & sin medir & 34 s \\
+    \addlinespace
+    Memoria usada con una foto & 3000 de 3008 MB & cerca de 2 GB de 8 GB \\
+    \addlinespace
+    Evaluaciones probadas desde la web & 3, de 50 a 55 s cada una & 2, de 14 s o menos \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Tiempos y memoria del servicio del modelo en Lambda y en Fargate.}
+  \label{tab:tiempos}
+\end{table}
+
+Mantener el servicio de Fargate encendido cuesta unos 0.25 dólares por hora entre la tarea, el balanceador y sus direcciones IP públicas (tabla 8). La base de datos está en el plan gratuito de Neon, el almacenamiento de fotos en Vercel Blob cuesta centavos con este volumen, y CowVision es uno de los proyectos del equipo en el plan Pro de Vercel, por lo que su costo propio es probablemente nulo mientras su uso quepa en el crédito incluido.
+
+\begin{table}[H]
+  \centering
+  \footnotesize
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.17\textwidth}>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}p{0.13\textwidth}}
+    \toprule
+    \textbf{Escenario} & \textbf{USD por día} & \textbf{USD por mes de 30 días} & \textbf{MXN por mes, aprox.} \\
+    \midrule
+    Fargate encendida las 24 horas & 6.11 & 183.15 & 3,598 \\
+    \addlinespace
+    Fargate con 0 tareas fuera de uso (queda el balanceador) & 1.01 como máximo (0.81 sin tráfico) & 30.26 como máximo & 594 \\
+    \addlinespace
+    Todo desmontado después de la presentación & 0 & 0, más 0.15 a 0.30 si se conservan las imágenes en ECR & 0 a 6 \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Costo aproximado de AWS en dólares sin impuestos}
+  \label{tab:costos}
+\end{table}
+
+\subsection{Plan de implementación (piloto asistido)}
+
+\begin{enumerate}
+  \item Mantener disponible la infraestructura y subir Fargate a 1 tarea y, antes de cada sesión, revisar que el sitio y la ruta /salud del modelo respondan y que el BCS de algunas fotos coincida con la salida de src/modeling/modelo5.py.
+  \item Dar de alta desde el panel /admin las cuentas del equipo y de los expertos de Green Frontier, con contraseñas temporales enviadas por un canal privado.
+  \item Operar de forma asistida: se suben de 1 a 3 fotos despejadas por vaca junto con el ID del animal, se anota el BCS que asigna la experta y se confirman con ella los casos extremos ($\leq$ 2.50 o $\geq$ 3.50).
+  \item Evaluar la concordancia real acumulada con nuevas vacas del establo antes de decidir un uso rutinario más amplio.
+\end{enumerate}
+
+\subsection{Plan de monitoreo y mantenimiento}
+
+\begin{itemize}
+  \item \textbf{Desempeño predictivo:} durante el piloto se registra, para cada evaluación, el BCS de la experta junto al del modelo y la versión del modelo. Esto permite auditar el porcentaje real dentro de $\pm$0.25 y $\pm$0.50 y detectar caídas en los extremos o fallas frecuentes de segmentación.
+  \item \textbf{Infraestructura y costos:} el balanceador revisa la ruta /salud del modelo y solo le manda tráfico cuando está listo. El servicio depende de una sola tarea de Fargate: si se reinicia, tarda unos 100 segundos en volver y mientras tanto las evaluaciones fallan, y las peticiones simultáneas esperan en fila porque el servidor atiende una a la vez. Para controlar el gasto, fuera de las sesiones el servicio se baja a 0 tareas (queda solo el balanceador, alrededor de 1 dólar al día), y al terminar el piloto la infraestructura se desmonta en el orden que documentó el equipo: primero la pila de Fargate, después el certificado y los registros DNS, y al final la Lambda, el repositorio ECR y la pila inicial.
+  \item \textbf{Reentrenamiento:} en caso de que Green Frontier quiera mejorar nuestro modelo, les sugerimos juntar suficientes casos nuevos en extremos ($\leq$ 2.50 y $\geq$ 3.50) y reentrenarlo con ellos. Las condiciones de reentrenamiento completas y el procedimiento están en la Tabla 5 del documento de Despliegue
+  \item \textbf{Riesgos conocidos:} el token del modelo vive como variable de entorno en la definición de la tarea y lo puede ver quien tenga acceso de lectura a ECS en la cuenta. Además, los despliegues de prueba de Vercel aplican sus migraciones a la base de producción porque comparten la misma conexión, así que un cambio de esquema en una rama llegaría a producción antes de integrarse.
+\end{itemize}
+
+\section{Relación con los módulos de Big Data y de Privacidad}
+
+El módulo de Big Data documenta el flujo de los datos del proyecto, desde el bucket de S3 hasta el índice de imágenes, con mediciones de tiempo, CPU y memoria del ETL y de la validación por pliegues, y su relación con cada fase de CRISP-DM.
+
+El módulo de Privacidad y seguridad de datos define la política que seguimos en todo el proyecto. Los datos de Green Frontier se guardan solo en el bucket privado, ningún repositorio tiene muestras de ellos, y cada integrante entregó su propio reporte del módulo.
+
+\section{Revisión del proyecto}
+
+\subsection{Qué salió bien}
+
+Al comenzar el proyecto lo que permitió progresar de buena manera fue empezar con el entendimiento del negocio ya que con ello se definió el alcance que se iba a tener, además de los objetivos del negocio. Gracias a esto tuvimos una visita satisfactoria a Green Frontier en donde se sabía que imágenes tomar, qué ángulo, qué distancia y qué cámara. Una vez teniendo las fotos, había que pasar a la etapa de Data Understanding junto con Data Preparation, en donde se repartieron las vacas y no las fotos, esto hizo que desde la primera partición evitó que el modelo viera a la misma vaca al entrenar y al evaluar. Hablando del modelo, al tener pocas vacas, usar los pesos de una red entrenada con fotos de vacas lecheras funcionaron mejor que una red de uso general. Para la evaluación, definir su protocolo antes de los experimentos finales, nos dio cifras en las que se puede confiar. En el funcionamiento general del proyecto, ligar cada tarea del plan a un issue nos permitió ver el avance y el esfuerzo real del equipo, además cumplimos la política de datos en todos los repositorios y en la aplicación.
+
+\subsection{Qué salió mal}
+
+En el transcurso del proyecto y a diferencia de lo que salió bien como marca la sección anterior reportamos que para empezar, las visitas al establo fueron limitadas al solo ser dos. Esto provocó que no consiguiéramos vacas con BCS bajo o alto, con eso en cuenta, ya nos daba un adelanto de los casos en los que nuestro modelo era más propenso a fallar. Las primeras estimaciones que se realizaron fueron mucho más altas que las reales y tuvimos que ajustarlas el 3 de noviembre.
+
+Eventualmente detectamos que el conjunto de datos cambió a mitad del modelado, de 66 a 76 vacas reportadas cuando se actualizó el bucket el 5 de noviembre. Para la parte de modelado, los días 10 y 11 de noviembre usamos el pliegue de prueba en comparaciones exploratorias, por lo que desde el 12 de noviembre cambiamos a un protocolo más estricto. En el apartado de ajustes y prueba de más modelos lanzamos el ajuste fino de EVA02 sin estimar su costo y lo detuvimos al ver que cada corrida tardaba unas 18 horas.
+
+\subsection{Enfoques engañosos}
+
+A lo largo de este proyecto tuvimos varios enfoques que al principio parecían correctos, pero que podían llevarnos a interpretar incorrectamente los resultados. Uno de estos enfoques fue utilizar únicamente el MAE para evaluar el desempeño del modelo. Aunque dicha métrica nos permite conocer el error absoluto promedio, descubrimos que un modelo podía llegar a obtener un resultado supuestamente aceptable al asignar solamente calificaciones cercanas a 3.0 a todas las vacas. Por ejemplo, con la salida redondeada nuestro modelo base le asignaba un BCS de 3.00 a las 76 vacas y aun así obtenía un MAE de 0.339, sin distinguir una vaca de otra.
+
+Igualmente, notamos que redondear las predicciones a incrementos de 0.25 podía aumentar el porcentaje de aciertos dentro del margen de tolerancia. Esto ya que el redondeo amplía la ventana efectiva de aciertos hasta aproximadamente 0.375 puntos de BCS.
+
+Otra cosa que aprendimos fue que el seleccionar un modelo utilizando los resultados del conjunto de evaluación puede producir métricas optimistas. A pesar de que cada experimento puede parecer correcto de forma individual, tomar decisiones luego de observar esos resultados compromete la independencia de la evaluación. Justamente por esa razón fue que decidimos modificar nuestro protocolo para separar los procesos de entrenamiento, selección y prueba.
+
+Finalmente, también aprendimos que contar aciertos por fotografía en vez de por vaca puede inflar los resultados. Las fotografías de un mismo animal comparten características y no representan observaciones independientes. Por eso fue que mantuvimos a la vaca como unidad de análisis, evitando así que los animales con más fotografías tuvieran mayor peso en nuestras métricas.
+
+\subsection{Recomendaciones para proyectos parecidos}
+
+De lo que aprendimos, una de las principales recomendaciones que podríamos hacer para aquellos proyectos que sean parecidos sería organizar los datos desde el principio según la unidad real del análisis. En nuestro caso, fue separar las fotografías por animal y fijar pliegues dentro del índice del conjunto de datos, evitando así posibles fugas de información durante el entrenamiento y la evaluación.
+
+Otro punto importante es definir el protocolo de evaluación antes de iniciar los experimentos y mantener el conjunto de prueba separado hasta la etapa final. De esa forma podrán obtener resultados que sean más confiables y evitar tener que modificar las decisiones del modelado en base a las métricas que deberían usarse solamente para medir su desempeño.
+
+Para aquellos proyectos que tengan pocos datos, nosotros recomendaríamos investigar primero si es que no hay modelos preentrenados que abarquen el mismo problema, ya que estos podrían ofrecer mejores resultados que aquellas redes que sean entrenadas desde cero. Además, es fundamental planear cómo va a ser la recolección de la información para poder cubrir con todo el rango de la variable objetivo, prestando atención sobre todo a aquellos casos que sean poco frecuentes.
+
+Por último, también recomendamos que mantengan un control de versiones del conjunto de datos y documentar de qué experimento o corrida viene cada resultado. Esto les facilitará hacer las comparaciones, mejorar la reproducibilidad y evitar inconsistencias entre los distintos entregables del proyecto.
+
+\section{Trabajo futuro}
+
+Aun cuando logramos desarrollar un modelo que logró cumplir con los criterios de éxito que definimos, tenemos varias áreas de oportunidad que podrían mejorar su desempeño y qué tan útil podría ser para Green Frontier. De nuestras principales prioridades sería recolectar más fotografías y evaluaciones de vacas que tengan un BCS menor a 2.5 y mayor a 3.5, pues en el conjunto actual solo hay tres evaluaciones por debajo de 2.50 y ninguna por encima de 3.75. Al ampliar el conjunto de datos en los extremos, podremos hacer nuevos entrenamientos y evaluar si el modelo puede disminuir su tendencia de concentrar sus predicciones a los valores centrales.
+
+Otro punto que podríamos mejorar sería probar funciones de pérdida que consideren el orden de las clases de BCS y calibrar las probabilidades generadas por el modelo. Esto podría ayudar a representar mejor las diferencias entre calificaciones cercanas y lejanas. También ayudaría a mejorar la interpretación de sus predicciones. También podríamos seguir con el ajuste fino de modelos más complejos, como EVA02, si es que llegamos a contar con suficientes recursos computacionales para poder completar esos experimentos y comparar sus resultados.
+
+Con respecto a la evaluación, algo que sería útil sería analizar por separado las calificaciones que asignaron los expertos, en vez de usar únicamente el promedio. Esto nos permitiría poder revisar las diferencias entre evaluadores y comparar el desempeño del modelo con el desacuerdo entre las evaluaciones humanas, permitiéndonos obtener una referencia adicional para interpretar sus resultados.
+
+Igualmente, para la etapa de despliegue sería útil medir cuánto tiempo necesita cada parte del proceso de predicción dentro del servicio de ECS Fargate, donde hoy solo medimos el tiempo total (unos 11 segundos por foto), desde la recepción y segmentación de fotografías hasta la generación del BCS. Si descubriéramos que la segmentación tiene el mayor consumo de tiempo o recursos, podríamos probar trabajar con un modelo que sea más ligero para así poder optimizar el funcionamiento de la aplicación.
+
+Por último, durante el despliegue piloto en Green Frontier sería importante registrar las diferencias entre las predicciones automáticas y las evaluaciones realizadas por los expertos, de modo que nos permitiría identificar errores comunes, ver cómo se comporta el modelo con nuevos animales y obtener evidencias para ver qué mejoras deberíamos de hacer antes de considerar una implementación más amplia en el establo.
+
+\section{Reflexiones individuales}
+
+Cada integrante escribe en esta sección su experiencia en el proyecto, qué aportó y qué aprendió. Junto a cada nombre están las tareas que tiene asignadas en el plan de valor ganado. Las tareas de Deployment son de todo el equipo y cuatro tareas no tienen responsable en el plan, así que cada quien agrega en su reflexión las que trabajó.
+
+\subsection*{Facundo Bautista Barbera}
+\addcontentsline{toc}{subsection}{Facundo Bautista Barbera}
+
+Este proyecto me permitió aplicar muchos conocimientos de ciencia de datos y de contenido de inteligencia artificial aprendido en la concentración, pero mucho más importante que eso, aprendí lo que es trabajar en un equipo pequeño para un trabajo académico y de investigación durante un periodo largo de tiempo. Soy una persona que está acostumbrada a trabajar solo con equipos muy pequeños, de 2 o 3 personas. Tener que aprender a trabajar en equipo durante tanto tiempo ha sido verdaderamente un desafío para mí, pero creo que ha dado buenos resultados. Intenté participar en todas las actividades y etapas, enfocándome en mantener estructura en el proyecto y llegar a la mejor solución que se nos ocurrió. Durante el proyecto tome el rol de líder de arquitectura, lo cual se puede observar en muchos de los elementos que aporte para trabajo como la estructura del repositorio de entrega, formato de los documentos estandarizados, trabajo en infraestructura AWS, configuración de modelado en pyspark y el acomodo y presentación del plan de valor ganado. Disfruto de tener este rol y en el futuro tomaré la iniciativa de seguirlo o buscar roles similares.
+
+En la parte de inteligencia artificial, disfrute de aprender como funcionan diferentes sistemas, pero sobre todo en la etapa de modelado, de poder ver como diferentes arquitecturas llevan a diferentes resultados del mismo problema. Pensar en qué arquitecturas más complejas, o avanzadas van a llevar a mejores resultados no siempre es correcto, en muchos casos donde usamos modelos complejos que tuvieron peores resultados se demostró justamente esto. En una época donde la inteligencia artificial está presente en tantos proyectos, esto da una excelente perspectiva, muchas empresas quieren inyectar modelos de lenguaje natural para resolver cualquier problema en vez de intentar generar soluciones más simples, baratas, etc.
+
+Personalmente me dio gusto trabajar en el proyecto, si hubiera hecho algo diferente, sería tal vez no pasar tanto tiempo modelando después de haber logrado el objetivo y enfocarse en vender el producto.
+
+\subsection*{Emiliano Camacho Ponce}
+\addcontentsline{toc}{subsection}{Emiliano Camacho Ponce}
+
+Esta concentración fue un gran desafío para mí, partiendo desde que ni siquiera era mi primera opción de semestre tec. Pero ahora, estando al final de semestre, estoy totalmente agradecido de haber quedado en esta concentración. Fue un semestre lleno de grandes aprendizajes y por supuesto muchísimos retos que me ayudaron a profundizar en muchos temas que ya habíamos visto por encima el semestre pasado en robótica en especial de machine learning y redes neuronales.
+
+También, el llevar a cabo la metodología de trabajo de CRISP-DM fue algo totalmente nuevo para mí, ya que en robótica normalmente no acostumbramos a seguir metodologías ni planes de trabajo en la realización de los proyectos. Simplemente es cumplir con las entregas y punto. Ahora, después de haber aplicado esta metodología a lo largo del semestre, estoy totalmente convencido de que es una gran práctica ya que permite llevar un seguimiento y una organización de lo que se está haciendo en el proyecto de mejor manera.
+
+Como jefe del equipo, pude desarrollar muchísimas habilidades blandas como organización, comunicación, trabajo en equipo, delegación, etc, que considero me van a servir de mucho cuando me gradue en un ambiente formal de trabajo.
+
+En cuanto a mis aportaciones personales al proyecto, estuve encargado de la mayor parte de la redacción y revisión de los entregables de Business Understanding, en especial en la definición de los objetivos y criterios de éxito previos a la retro recibida en la primera entrega. También en la redacción y revisión de los entregables de Modeling, en especial en lo relacionado con el reporte de los resultados obtenidos y sus respectivas métricas. También en Modeling participé en la toma de decisión de la técnica de modelado a usar. Igualmente en Modeling hice todo el setup para que mi computadora pudiera entrenar modelos de Keras utilizando CUDA en WLS2. En la fase de Evaluation igual participé activamente en la redacción y revisión de prácticamente todos sus entregables en ambas iteraciones, atendiendo la retro recibida por el socio formador y Benji. En Deployment, participé en la planificación y diseño de nuestra aplicación, redacté el reporte final para el socio formador y propuse la idea de añadir una sección para capacitaciones en BCS a la aplicación, misma idea que surgió de una sesión con el socio formador. La mayoría de estas aportaciones pueden ser cotejadas revisando el PVG incluido en nuestro repositorio.
+
+También como jefe de equipo, tuve la responsabilidad de llevar la mayor parte de la organización del equipo, delegar tareas, asignar roles, tener alta disponibilidad y prácticamente teniendo asistencia perfecta a todas y cada una de las sesiones de clase y con el socio formador, esto también con el fin de promoverlo a mis demás compañeros de equipo.
+
+\subsection*{Oswaldo Isaías Hernández Santes}
+\addcontentsline{toc}{subsection}{Oswaldo Isaías Hernández Santes}
+
+Durante el desarrollo de este proyecto retador pude entender muchas cosas, muchas veces trabajar en equipos distintos es un reto sobre todo porque yo ya estoy acostumbrado a trabajar de una sola forma con un equipo que he tenido casi fijo a lo largo de la carrera, entendí que si todos tenemos buena comunicación en el equipo podremos lograr un proyecto con satisfacción sea cual sea el resultado.
+
+A lo largo del desarrollo del proyecto tuve un rol de Team Member que fue cambiando conforme se necesitó en el equipo por ejemplo cuando nuestro Product Owner no podía estar yo a veces asumía el rol para evitar retrasos en nuestro plan, también participé en decisiones importantes del equipo como cuando la métrica seleccionada para el modelo no era la adecuada y sugerí el MAE como una buena métrica, también participé en la redacción de los documentos entregados de las fases para corregir partes confusas, errores de ortografía, cambios importantes como los objetivos para que fueran más claros.
+
+Participé en atender parte de la retroalimentación que se brindó por parte de los profesores como la retroalimentación del módulo de Big Data y reescribir el reporte final, me encargué de actualizar la documentación de la retroalimentación ya atendida en las fases de Business Understanding y Data Preparation en el repositorio para evitar confusiones, ayudé en el desarrollo del notebook para la fase de Data Understanding y otro para la fase de Data Preparation para que pudiéramos probar los modelos benchmark, ayudé en la definición de nuestra política para la privacidad y seguridad de los datos tomando parte de la propuesta CowMesh para implementarla en nuestro proyecto, también aporté en la generación de nuestro plan de valor ganado (PVG) explicando algunos conceptos de cómo funciona un PVG para nuestro equipo y asumo la responsabilidad de los huecos o conceptos que no quedaron claros que gracias a nuestro profesor Lalo se aclararon las dudas en el equipo.
+
+Este semestre pensé que sería emocionante desde el inicio, al principio no me motivaba la concentración y el contenido sentí que fue demasiado repetitivo, pero conforme pasó el tiempo me di cuenta que cada concepto y cada clase sirve mucho para entender más a fondo lo nuevo que veíamos y lo que podíamos aplicar en la vida real con el reto que tuvimos que trabajar a partir del segundo periodo, considero que para poder lograr un buen resultado se necesita cambiar la actitud de cómo se afrontan las cosas, en mi caso me pasó que como no me gustaba muchas veces no me animaba a adentrarme más y me desmotivaba mucho más, cuando empecé a hacer una agenda para darle tiempo a la concentración y a mi vida profesional/personal logré organizarme para alcanzar al menos una buena calificación, pero cuando cambié mi actitud al obtener retroalimentación de dos profesores pude entender que es mejor hacer las cosas lo mejor posible aunque no me gustara el contenido y así poco a poco pude adentrarme más en la unidad de formación y me empezó a gustar.
+
+Al final estoy agradecido con el equipo que tengo y la forma en la que trabajamos, necesitamos pocas interacciones presenciales para trabajar, todas nuestras dudas o retros entre nosotros las hacíamos por mensaje y fue muy cómodo, considero que todo lo que caía en una sola persona nos afectó para poder continuar avanzando en el proyecto, el desbalance entre carreras en nuestro equipo siento que afectó en el avance “eficiente” ya que algunos no entendían muchas cosas en cuanto a código y la mayoría no sabía trabajar con alguna metodología de forma disciplinada y aún así considero que logramos trabajar muy bien como equipo, siento que estoy muy satisfecho con nuestra forma de trabajar y los aportes que todos logramos ya que con diferentes perspectivas podemos pensar en muchas cosas que en conjunto hacen un producto robusto.
+
+\subsection*{Iker Mejía Hernández}
+\addcontentsline{toc}{subsection}{Iker Mejía Hernández}
+
+A lo largo del proyecto pude involucrarme en varias partes del recorrido: desde ayudar a definir qué queríamos lograr con Green Frontier y cómo íbamos a medir si el modelo realmente servía, hasta explorar y limpiar las fotos, definir cómo evaluar los modelos e integrar la parte final de modelado. También trabajé en el módulo de Big Data, donde analizamos si de verdad necesitábamos herramientas distribuidas, comparamos pandas contra PySpark y armé mi notebook de visualización, y al cierre me tocó estructurar y revisar el reporte final para los profesores.
+
+Lo que más me llevo del reto es darme cuenta de que unos datos completos y funcionales sumado a una evaluación efectiva valen igual o mas que buscar el modelo más complejo. Limpiar fotos repetidas, asegurarnos de no mezclar fotos de la misma vaca al evaluar y ajustar el alcance a lo que sí teníamos disponible nos evitó confiar en resultados inflados que habrían fallado en el establo. También aprendí a respaldar las decisiones técnicas con pruebas reales y a no casarme con la primera solución: así como comprobamos con mediciones que para este volumen pandas rinde mejor que Spark, en el despliegue terminamos evolucionando desde la idea inicial de tener todo junto en Lambda con EFS hacia separar la aplicación web del modelo en un servicio que se puede encender y apagar cuando se necesita, logrando un mejor equilibrio entre costos y tiempos de respuesta.
+
+\subsection*{Jorge Manuel Oyoqui Aguilera}
+\addcontentsline{toc}{subsection}{Jorge Manuel Oyoqui Aguilera}
+
+A lo largo del proyecto participé en la fase de comprensión de los datos, aunque dicho aporte se enfocó más en los datos del problema de colas, mientras que mi compañero Facundo se enfocó en el problema de BCS. Esto fue así ya que en ese momento teníamos planeado trabajar con ambos enfoques hasta que decidimos dedicarnos únicamente al problema del BCS. También apoyé en el desarrollo de la fase de evaluación para verificar que hayamos cumplido con nuestro objetivos de minería de datos. También fui un pilar en el desarrollo de las actividades de Embeddings y Transformers del profesor Cantoral, ayudando con la investigación, desarrollo de código e interpretación de los resultados. También ayudé en la revisión y desarrollo de este reporte final, específicamente en las secciones 7 y 8.
+
+Mis principales aprendizajes en este proyecto y en la materia en general fue la importancia de entender tanto el propósito y el objetivo de tu proyecto como el proceso de obtención, limpieza e interpretación de los datos, el desarrollo de modelos y el proceso de experimentar con diferentes arquitecturas e hiperparámetros para conseguir distintas soluciones. Igualmente, entendí la importancia de interpretar tus resultados, ya que estos te permiten tomar decisiones mejores y más informadas según cual sea tu objetivo con el proyecto. Otra cosa que aprendí fue a saber justificar tus decisiones, ya que es importante saber por qué es que uno toma las decisiones que toma, tanto con el manejo de los datos como con la selección y desarrollo del modelo; pues dichas decisiones con las que influyen en que el modelo cumpla con los objetivos de minería de datos planteados.
+
+Lo que sí cambiaría es mi manejo de tiempos. Muchas veces me fue complicado saber cuánto tiempo invertir en cada actividad, lo que me llevó a tardar demasiado en ciertas actividades. Así que, otro aprendizaje que me llevo es saber cuánto tiempo dedicarle a cada actividad para cumplir con todo.
+
+\subsection*{Alfredo Alejandro Soto Herrera}
+\addcontentsline{toc}{subsection}{Alfredo Alejandro Soto Herrera}
+
+Al ser un estudiante de ingeniería en robótica y sistemas digitales, varios temas de inteligencia artificial vistos en la concentración, fueron cosas que ya había visto el semestre pasado. Al hacer el proyecto pude entender mejor el funcionamiento y aplicabilidad de estos temas, además de complementarlos con cosas nuevas. El trabajo que pude realizar en el proyecto fue desde el comienzo con business understanding (siguiendo CRISP-DM) en donde realicé la investigación de los antecedentes y definí riesgos, participé en la definición de los objetivos después de que no fueran confirmados por los profesores y socio-formador. En Data Understanding y Preparation, fui el que tomó las imágenes de mi equipo y después labelearlas para saber su BCS y vista de forma ordenada. En modelado ayudé a escoger el modelo final y su exploración. Después en Evaluation fui parte de la evaluación del modelo y si es que cumple con las métricas de éxito. Finalmente en el deployment participé en la creación de nuestra página web y documentación final.
+
+El mayor aprendizaje que me llevo del proyecto, fuera de lo técnico, es el manejo de un equipo, por ejemplo, el poder coordinarnos todos juntos para poder hacer actividades diferentes y así distribuir el trabajo y no caer en estar haciendo lo mismo 2 personas o más. Además de poder seguir un orden en conjunto, es decir, tenemos un repositorio en donde todos hacemos pull request y no se debería de romper el proyecto al hacerlo, siempre tener en cuenta que está haciendo el otro y en base a ello trabajar en lo tuyo.
+
+\nocite{*}
+\printbibliography[title=Referencias,heading=bibintoc]
+
+\end{document}
