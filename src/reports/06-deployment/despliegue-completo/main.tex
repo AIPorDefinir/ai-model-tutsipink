@@ -1,0 +1,268 @@
+\documentclass[11pt,letterpaper,DIV=12]{scrartcl}
+
+\input{preamble}
+
+\setcounter{tocdepth}{2}
+
+\begin{document}
+
+\input{title}
+
+\tableofcontents
+\clearpage
+
+\section*{Resumen}
+\addcontentsline{toc}{section}{Resumen}
+
+El Modelo 5 quedó en producción dentro de CowVision, una aplicación web que vive en el siguiente link \url{https://cowvision.bixku.online}. El BCS definitivo lo sigue validando un experto del establo, sobre todo en vacas con condición corporal baja o alta ya que el modelo comprime sus predicciones de BCS hacia el centro de la escala.
+
+La interfaz corre en Vercel y el modelo en un servicio de AWS ECS Fargate que analiza una foto en aproximadamente 11 segundos. Este documento reúne el plan de despliegue, el plan de monitoreo y mantenimiento, el informe y la presentación finales, y las lecciones del proyecto.
+
+\section*{Adaptaciones a CRISP-DM}
+\addcontentsline{toc}{section}{Adaptaciones a CRISP-DM}
+
+Para adaptar este trabajo a lo que representa CRISP-DM, reunimos las 4 tareas de la fase (6.1 a 6.4) y sus entregables en este documento, en secciones separadas. El despliegue es un piloto asistido y no un uso rutinario, como se definió en la fase de Evaluación ya que el modelo falla en los extremos (BCS $\leq$ 2.50 y $\geq$ 3.50) y no reemplaza a la inspección de los especialistas. De igual manera se realizó el reporte final (6.3.1) como un documento aparte para los stakeholders, uno para los profesores de la unidad de formación y otro para Green Frontier el socio formador (antes CAETEC) y una presentación final.
+
+\section*{6.1 Planificar el despliegue}
+\addcontentsline{toc}{section}{6.1 Planificar el despliegue}
+
+Antes de elegir alguna arquitectura se planteó tener una interfaz móvil para poder hacer las predicciones desde el teléfono pero esto se descartó porque Mask R-CNN y ResNet-50 necesitan cerca de 3 GB de RAM y generan un paquete pesado y difícil de mantener en distintos teléfonos, así que mejor el despliegue consta de 3 partes, una es una aplicación web con usuarios, un servicio en la nube que corra la segmentación y el Modelo 5 y almacenamiento para los datos y las fotos.
+
+\subsection*{6.1.1 Plan de despliegue}
+\addcontentsline{toc}{subsection}{6.1.1 Plan de despliegue}
+
+CowVision está hecha en Next.js y se aloja en Vercel el cual la vuelve a desplegar cada vez que se integra un cambio en la rama main del repositorio del código, los datos de la aplicación como las cuentas se guardan en una base Postgres en Neon y las fotos en un almacén privado de Vercel Blob.
+
+Con esto se logra que no haya registro público y solo la cuenta administradora puede crear cuentas desde el panel con ruta /admin la cual está bloqueada para usuarios no autorizados.
+
+El análisis lo hace un contenedor en ECS Fargate con 4 vCPU y 8 GB de memoria en la región mx-central-1 al que Vercel llama por HTTPS en \url{https://modelo.bixku.online} a través de un balanceador de carga.
+
+La imagen del contenedor está en ECR (Elastic Container Registry) e incluye el Modelo 5 en formato .keras y el segmentador Mask R-CNN con 605 MB de pesos descargados con verificación de SHA-256.
+
+Un servidor pequeño carga el modelo al arrancar, atiende una petición a la vez y valida un token compartido que Vercel envía en cada llamada y el balanceador solo le manda tráfico cuando la ruta /salud confirma que el modelo ya está cargado.
+
+Para cada vaca el servicio quita el fondo de cada foto, pasa las fotos por el Modelo 5, promedia sus probabilidades y entrega el valor esperado redondeado a 0.25 al igual que en Modelado (src/modeling/modelo5.py del repositorio).
+
+La primera versión del servicio fue una función de AWS Lambda, que Vercel invoca con credenciales temporales y la cambiamos a Fargate por 2 limitaciones. La primera es que la cuenta solo permite 3008 MB de memoria en Lambda, mientras que una foto ya usaba 3000 MB, lo que hacía que no hubiera margen para 3 fotos en una llamada. Además, una foto tardaba 44 segundos con la función caliente y entre 143 y 210 segundos en un arranque en frío.
+
+En Fargate elegimos una tarea de 4 vCPU con la memoria mínima que admite (8 GB), y no probamos con 8 vCPU porque la cuota de la cuenta es de 6 vCPU. La función Lambda sigue desplegada como respaldo y para volver a ella basta cambiar la dirección del modelo en Vercel y desplegar de nuevo.
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.25\textwidth}>{\raggedright\arraybackslash}p{0.25\textwidth}}
+    \toprule
+    \textbf{Medición} & \textbf{Lambda (3008 MB)} & \textbf{Fargate (4 vCPU, 8 GB)} \\
+    \midrule
+    Una foto con el servicio caliente & 44 s & 11 s \\
+    \addlinespace
+    Arranque en frío o de la tarea & 143 a 210 s & unos 100 s, una sola vez \\
+    \addlinespace
+    Tres fotos en una llamada & sin medir & 34 s \\
+    \addlinespace
+    Memoria usada con una foto & 3000 de 3008 MB & cerca de 2 GB de 8 GB \\
+    \addlinespace
+    Evaluaciones probadas desde la web & 3, de 50 a 55 s cada una & 2, de 14 s o menos \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Tiempos y memoria del servicio del modelo en Lambda y en Fargate.}
+  \label{tab:tiempos}
+\end{table}
+
+En las cinco evaluaciones probadas desde la web el modelo devolvió el BCS del experto (2.25, 3.00 y 3.75 con Lambda, y 2.50 y 3.50 con Fargate), pero las fotos venían del conjunto de datos del reto y pudieron estar en el entrenamiento así que ese resultado no demuestra que el modelo generalice a vacas nuevas.
+
+Mantener la tarea de Fargate encendida cuesta 0.254 dólares por hora los cuales están repartidos así:
+
+\begin{itemize}
+  \item 0.207 por la tarea
+  \item 0.024 por el balanceador
+  \item 0.015 por las direcciones IP públicas
+  \item hasta 0.008 por las unidades de capacidad del balanceador.
+\end{itemize}
+
+El resto pesa poco. La base de datos está en el plan gratuito de Neon, Vercel Blob cuesta centavos con este volumen y CowVision es uno de los proyectos del equipo en el plan Pro de Vercel, así que su costo propio es probablemente nulo mientras su uso quepa en el crédito incluido.
+
+\begin{table}[H]
+  \centering
+  \footnotesize
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.17\textwidth}>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}p{0.13\textwidth}}
+    \toprule
+    \textbf{Escenario} & \textbf{USD por día} & \textbf{USD por mes de 30 días} & \textbf{MXN por mes, aprox.} \\
+    \midrule
+    Fargate encendida las 24 horas & 6.11 & 183.15 & 3,598 \\
+    \addlinespace
+    Fargate con 0 tareas fuera de uso (queda el balanceador) & 1.01 como máximo (0.81 sin tráfico) & 30.26 como máximo & 594 \\
+    \addlinespace
+    Todo desmontado después de la presentación & 0 & 0, más 0.15 a 0.30 si se conservan las imágenes en ECR & 0 a 6 \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Costo aproximado de AWS en dólares sin impuestos, con precios de la región México Central al 2 de diciembre de 2026 y 19.65 pesos por dólar.}
+  \label{tab:costos}
+\end{table}
+
+La tabla 3 resume los pasos del despliegue de los cuales los primeros seis ya están hechos y los demás dependen de la presentación y del acuerdo con el CAETEC-Green Frontier.
+
+\begin{table}[H]
+  \centering
+  \footnotesize
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.13\textwidth}>{\raggedright\arraybackslash}p{0.26\textwidth}>{\raggedright\arraybackslash}p{0.13\textwidth}}
+    \toprule
+    \textbf{Paso} & \textbf{Responsable} & \textbf{Recursos} & \textbf{Fecha} \\
+    \midrule
+    Preparar la cuenta de AWS con el repositorio ECR, los roles de despliegue y el proveedor OIDC de Vercel & Equipo & AWS (mx-central-1), CloudFormation & Antes del 2 de diciembre \\
+    \addlinespace
+    Construir la imagen del modelo para x86\_64 con los pesos del Modelo 5 y del segmentador, y subirla a ECR & Equipo & Docker, ECR, pesos verificados con SHA-256 & Antes del 2 de diciembre \\
+    \addlinespace
+    Desplegar el modelo en una función Lambda y conectarla con Vercel por OIDC y un token & Equipo & AWS Lambda (3008 MB), Vercel & Antes del 2 de diciembre \\
+    \addlinespace
+    Crear el proyecto de Vercel con despliegue automático desde main, la base en Neon y las fotos en Vercel Blob & Equipo & Vercel (plan Pro), Neon (plan Free), Vercel Blob & Antes del 2 de diciembre \\
+    \addlinespace
+    Agregar el panel /admin para que solo la cuenta administradora cree cuentas & Equipo & Next.js, Vercel & 2 de diciembre \\
+    \addlinespace
+    Pasar el modelo a ECS Fargate detrás de un balanceador con HTTPS y cambiar la dirección del modelo en Vercel & Equipo & ECS Fargate (4 vCPU, 8 GB), balanceador, certificado de ACM, DNS en Cloudflare & 2 de diciembre \\
+    \addlinespace
+    Hacer la presentación final con CowVision en producción & Equipo & Servicio de Fargate encendido (unos 12 dólares por dos días) & 3 de diciembre \\
+    \addlinespace
+    Bajar Fargate a 0 tareas hasta el piloto & Equipo & Dentro de CowVision un interruptor en /admin para encender/apagar Fargate & 3 de diciembre \\
+    \addlinespace
+    Desmontar la infraestructura en el orden documentado & Equipo & Inventario de desmontaje del equipo & Al no usarse la app. \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Pasos del despliegue.}
+  \label{tab:pasos}
+\end{table}
+
+\section*{6.2 Planificar el monitoreo y el mantenimiento}
+\addcontentsline{toc}{section}{6.2 Planificar el monitoreo y el mantenimiento}
+
+El sistema se vigila en dos escenarios, si el modelo sigue acertando con vacas nuevas del establo y si el servicio responde a un costo controlado, como el piloto es asistido cada predicción tiene al lado la calificación de la experta y esa comparación es la que mide el desempeño real.
+
+\subsection*{6.2.1 Plan de monitoreo y mantenimiento}
+\addcontentsline{toc}{subsection}{6.2.1 Plan de monitoreo y mantenimiento}
+
+La tabla 4 resume qué se monitorea y qué se hace cuando algo falla, la tabla 5 dice cuándo se reentrena o actualiza el modelo.
+
+Los umbrales de desempeño son los criterios de éxito de minería de datos definidos en una etapa anterior del proyecto los cuales son acertar al menos 70\,\% de las vacas dentro de $\pm$0.25 y 90\,\% dentro de $\pm$0.50.
+
+El servicio tiene riesgos conocidos ya que depende de una sola tarea de Fargate, si se reinicia tarda unos 100 segundos en volver y mientras tanto las evaluaciones fallan y las peticiones simultáneas esperan en fila porque el servidor atiende una a la vez.
+
+El token del modelo existe como variable de entorno en la definición de la tarea y lo puede ver quien tenga acceso de lectura a ECS en la cuenta y el balanceador solo atiende HTTPS en el puerto 443.
+
+Fuera de las sesiones el servicio se baja a 0 tareas, con lo que solo queda el balanceador (como máximo 1.01 dólares al día) y vuelve en unos 100 segundos al subirlo a 1 tarea.
+
+Al cerrar el piloto la infraestructura se desmonta en este orden, si se conserva la Lambda primero se regresa a ella la dirección del modelo en Vercel, después se borra la pila de Fargate, luego el certificado y los registros DNS del modelo, las revisiones de la definición de tarea y la imagen de Fargate en ECR y solo si ya no se necesita la Lambda también su pila, el repositorio ECR y la pila inicial.
+
+\begin{table}[H]
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.13\textwidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.14\textwidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X}
+    \toprule
+    \textbf{Qué se monitorea} & \textbf{Métrica} & \textbf{Frecuencia} & \textbf{Umbral} & \textbf{Acción} \\
+    \midrule
+    Desempeño predictivo & Vacas dentro de $\pm$0.25 y $\pm$0.50 del BCS de la experta & Al cerrar cada sesión del piloto & Menos de 70\,\% dentro de $\pm$0.25 o de 90\,\% dentro de $\pm$0.50 de forma sostenida & Pausar el uso, revisar los errores por vaca y decidir si se reentrena \\
+    \addlinespace
+    Vacas en los extremos & BCS del modelo contra el de la experta en vacas con BCS de 2.50 o menos, o de 3.50 o más & En cada evaluación & Cualquier vaca en ese rango & La experta confirma el BCS y el caso se guarda para reentrenar \\
+    \addlinespace
+    Segmentación & Fotos en las que Mask R-CNN no separa bien a la vaca del fondo & En cada sesión & Fallas frecuentes en una sesión & Revisar el protocolo de captura y mejorarlo. \\
+    \addlinespace
+    Disponibilidad & Respuesta del sitio y de la ruta /salud del modelo & Continua en el balanceador y antes de cada sesión & Sin respuesta & Esperar unos 100 segundos a que la tarea arranque o volver a la Lambda de respaldo \\
+    \addlinespace
+    Tiempo de respuesta & Segundos por evaluación & En cada sesión & Muy por encima de los 11 segundos por foto medidos & Revisar la tarea de Fargate y los registros del servicio \\
+    \addlinespace
+    Costo & Gasto de AWS por día & Semanal & Más de lo previsto en la tabla 2 & Confirmar que Fargate esté en 0 tareas fuera de las sesiones \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Plan de monitoreo.}
+  \label{tab:monitoreo}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \footnotesize
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.2\textwidth}>{\raggedright\arraybackslash}p{0.17\textwidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.14\textwidth}}
+    \toprule
+    \textbf{Condición para reentrenar o actualizar} & \textbf{Qué se actualiza} & \textbf{Cómo} & \textbf{Responsable} \\
+    \midrule
+    Juntar suficientes casos nuevos con BCS de 2.50 o menos, o de 3.50 o más & La cabeza de clasificación del Modelo 5 & Reentrenar con el mismo protocolo (pliegues por vaca, validación cruzada interna y prueba aparte) y publicar una imagen nueva en ECR para el servicio de Fargate & Equipo \\
+    \addlinespace
+    Cambio de cámaras o de iluminación en el establo & Los datos y, si hace falta, el modelo & Tomar fotos nuevas con el protocolo de captura y medir el desempeño antes de reentrenar & Equipo y CAETEC-Green Frontier \\
+    \addlinespace
+    Concordancia dentro de $\pm$0.25 debajo de 70\,\% de forma sostenida & El uso del modelo & Pausar el piloto, revisar los errores por vaca y decidir si se reentrena o se recolectan más datos & Equipo \\
+    \addlinespace
+    Cambio del esquema de la base de datos & Las migraciones de la aplicación & Probarlas en una base aparte antes de integrarlas, porque los despliegues de prueba de Vercel aplican sus migraciones a la base de producción & Equipo \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Condiciones para reentrenar o actualizar el modelo.}
+  \label{tab:reentrenar}
+\end{table}
+
+\section*{6.3 Producir el informe final y presentación}
+\addcontentsline{toc}{section}{6.3 Producir el informe final y presentación}
+
+\subsection*{6.3.1 Informe final Profesores}
+\addcontentsline{toc}{subsection}{6.3.1 Informe final Profesores}
+
+{\raggedright \url{https://github.com/AIPorDefinir/ai-model-tutsipink/blob/main/reports/11-deployment/reporte-final-profesores.pdf}\par}
+
+\subsection*{6.3.1 Informe final Green Frontier}
+\addcontentsline{toc}{subsection}{6.3.1 Informe final Green Frontier}
+
+{\raggedright \url{https://github.com/AIPorDefinir/ai-model-tutsipink/blob/main/reports/11-deployment/reporte-final-green-frontier.pdf}\par}
+
+\subsection*{6.3.2 Presentación final}
+\addcontentsline{toc}{subsection}{6.3.2 Presentación final}
+
+{\raggedright \url{https://github.com/AIPorDefinir/ai-model-tutsipink/blob/main/reports/11-deployment/presentacion-final.pdf}\par}
+
+\section*{6.4 Revisar el proyecto}
+\addcontentsline{toc}{section}{6.4 Revisar el proyecto}
+
+La retrospectiva completa está en la sección 7 del informe final. Aquí resumimos las lecciones que más pesaron en el resultado.
+
+\subsection*{6.4.1 Documentación de la experiencia}
+\addcontentsline{toc}{subsection}{6.4.1 Documentación de la experiencia}
+
+La tabla 6 junta cada lección con lo que salió bien y lo que mejoraríamos en un proyecto parecido.
+
+\begin{table}[H]
+  \centering
+  \footnotesize
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.17\textwidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X}
+    \toprule
+    \textbf{Lección} & \textbf{Qué salió bien} & \textbf{Qué mejorar} \\
+    \midrule
+    Unidad de análisis & Separar las fotos por vaca desde Data Preparation evitó que el modelo viera a la misma vaca al entrenar y al evaluar & Fijar los pliegues en el índice desde el inicio y contar los aciertos por vaca, no por foto \\
+    \addlinespace
+    Protocolo de evaluación & Separar las decisiones, la selección y la prueba dio cifras en las que se puede confiar & Definirlo antes de los primeros experimentos ya que los días 10 y 11 de noviembre usamos el pliegue de prueba en comparaciones exploratorias \\
+    \addlinespace
+    Recolección de datos & Las visitas se planearon con vistas, distancia y ángulo definidos & Solo hubo dos visitas y casi no hay vacas con BCS bajo o alto; planear la recolección para cubrir todo el rango \\
+    \addlinespace
+    Modelos preentrenados & Con 76 vacas, los pesos entrenados con fotos de vacas lecheras funcionaron mejor que una red de uso general & Estimar el costo de cómputo antes de lanzar un experimento ya que el ajuste fino de EVA02 tardaba unas 18 horas por corrida \\
+    \addlinespace
+    Métricas & Reportar $\pm$0.25 y $\pm$0.50 junto con el MAE evitó que el modelo base, que pone 3.00 a todas las vacas pareciera aceptable & Reportar siempre la salida continua junto a la redondeada, porque redondear amplía la ventana de acierto \\
+    \addlinespace
+    Versiones de los datos & Las cifras se recalcularon con las 76 vacas en cuanto se actualizó el bucket & Versionar el conjunto de datos y anotar de qué corrida sale cada cifra ya que pasó de 66 a 76 vacas a mitad del modelado \\
+    \addlinespace
+    Despliegue & Probar la infraestructura antes de la presentación mostró los límites de Lambda a tiempo para cambiar a Fargate & Revisar antes de diseñar qué servicios y cuotas tiene la región ya que CodeBuild no existe en mx-central-1 y la cuota de Fargate es de 6 vCPU \\
+    \addlinespace
+    Seguimiento del trabajo & Ligar cada tarea del plan de valor ganado a un issue mostró el avance real & Registrar las horas reales en todas las tareas ya que 19 tareas terminadas no las tienen \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Lecciones del proyecto.}
+  \label{tab:lecciones}
+\end{table}
+
+\subsection*{Cómo se obtuvieron las cifras}
+\addcontentsline{toc}{subsection}{Cómo se obtuvieron las cifras}
+
+Las cifras del despliegue salen del informe de despliegue de CowVision del 2 de diciembre de 2026. Los tiempos de Fargate para una y tres fotos se midieron por internet desde la máquina donde se construyó la imagen, y los de las evaluaciones, desde el sitio en producción. Los costos de AWS salen de la API de precios de la región México Central consultada el 2 de diciembre de 2026 sin impuestos, y la conversión usa 19.6455 pesos por dólar el tipo de cambio de open.er-api.com de ese día.
+
+Los costos de Vercel, Neon y Vercel Blob salen de su documentación, y su consumo real no se verificó.
+
+Las cifras del Modelo 5 salen de Modeling 2 y Evaluation 2 (carpetas reports/09-modeling/ y reports/10-evaluation/ del repositorio), y las del seguimiento del trabajo, del corte del 2 de diciembre del plan de valor ganado.
+
+\nocite{*}
+\printbibliography[title=Referencias,heading=bibintoc]
+
+\end{document}
