@@ -204,7 +204,7 @@ Además del error absoluto y RMSE, medimos la concordancia del Modelo 5 con la c
 
 El Modelo 5 comprime los extremos hacia el centro de la escala. En los datos hay pocas vacas con BCS bajo o alto, y el modelo tiende a asignarles calificaciones centrales. En prueba, 62 de sus 76 calificaciones caen entre 2.75 y 3.25 y ninguna queda por debajo de 2.50 ni por encima de 3.75.
 
-\section{Arquitectura del despliegue}
+\section{Despliegue}
 
 \subsection{Arquitectura de CowVision}
 
@@ -261,7 +261,7 @@ Mantener el servicio de Fargate encendido cuesta unos 0.25 dólares por hora ent
 \subsection{Plan de implementación (piloto asistido)}
 
 \begin{enumerate}
-  \item Mantener encendida la infraestructura durante el piloto y, antes de cada sesión, revisar que el sitio y la ruta /salud del modelo respondan y que el BCS de algunas fotos coincida con la salida de src/modeling/modelo5.py.
+  \item Mantener disponible la infraestructura y subir Fargate a 1 tarea y, antes de cada sesión, revisar que el sitio y la ruta /salud del modelo respondan y que el BCS de algunas fotos coincida con la salida de src/modeling/modelo5.py.
   \item Dar de alta desde el panel /admin las cuentas del equipo y de los expertos de Green Frontier, con contraseñas temporales enviadas por un canal privado.
   \item Operar de forma asistida: se suben de 1 a 3 fotos despejadas por vaca junto con el ID del animal, se anota el BCS que asigna la experta y se confirman con ella los casos extremos ($\leq$ 2.50 o $\geq$ 3.50).
   \item Evaluar la concordancia real acumulada con nuevas vacas del establo antes de decidir un uso rutinario más amplio.
@@ -272,7 +272,7 @@ Mantener el servicio de Fargate encendido cuesta unos 0.25 dólares por hora ent
 \begin{itemize}
   \item \textbf{Desempeño predictivo:} durante el piloto se registra, para cada evaluación, el BCS de la experta junto al del modelo y la versión del modelo. Esto permite auditar el porcentaje real dentro de $\pm$0.25 y $\pm$0.50 y detectar caídas en los extremos o fallas frecuentes de segmentación.
   \item \textbf{Infraestructura y costos:} el balanceador revisa la ruta /salud del modelo y solo le manda tráfico cuando está listo. El servicio depende de una sola tarea de Fargate: si se reinicia, tarda unos 100 segundos en volver y mientras tanto las evaluaciones fallan, y las peticiones simultáneas esperan en fila porque el servidor atiende una a la vez. Para controlar el gasto, fuera de las sesiones el servicio se baja a 0 tareas (queda solo el balanceador, alrededor de 1 dólar al día), y al terminar el piloto la infraestructura se desmonta en el orden que documentó el equipo: primero la pila de Fargate, después el certificado y los registros DNS, y al final la Lambda, el repositorio ECR y la pila inicial.
-  \item \textbf{Reentrenamiento:} en caso de que Green Frontier quiera mejorar nuestro modelo, les sugerimos juntar suficientes casos nuevos en extremos ($\leq$ 2.50 y $\geq$ 3.50) y reentrenarlo con ellos.
+  \item \textbf{Reentrenamiento:} en caso de que Green Frontier quiera mejorar nuestro modelo, les sugerimos juntar suficientes casos nuevos en extremos ($\leq$ 2.50 y $\geq$ 3.50) y reentrenarlo con ellos. Las condiciones de reentrenamiento completas y el procedimiento están en la Tabla 5 del documento de Despliegue
   \item \textbf{Riesgos conocidos:} el token del modelo vive como variable de entorno en la definición de la tarea y lo puede ver quien tenga acceso de lectura a ECS en la cuenta. Además, los despliegues de prueba de Vercel aplican sus migraciones a la base de producción porque comparten la misma conexión, así que un cambio de esquema en una rama llegaría a producción antes de integrarse.
 \end{itemize}
 
