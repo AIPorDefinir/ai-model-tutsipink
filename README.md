@@ -23,7 +23,7 @@ La aplicación web del proyecto, CowVision, está en producción en [cowvision.b
 | 7. Evaluation 1 | [Iteración 1](reports/07-evaluation/evaluation.pdf) | 20 de noviembre |
 | 9. Modeling 2 | [Iteración 2](reports/09-modeling/modeling.pdf) | 30 de noviembre |
 | 10. Evaluation 2 | [Iteración 2](reports/10-evaluation/evaluation.pdf) | 30 de noviembre |
-| 11. Deployment 1 | [Reporte Final Green Frontier](reports/11-deployment/reporte-final-green-frontier.pdf) | 2 de diciembre |
+| 11. Deployment 1 | [Iteración 1](reports/11-deployment/) | 2 de diciembre |
 
 
 Fuentes: LaTeX en [src/reports/](src/reports/), notebooks en [src/notebooks/](src/notebooks/) y código del modelado en [src/modeling/](src/modeling/).
@@ -79,7 +79,7 @@ El modelo final es el Modelo 5: la ResNet-50 de vacas congelada, con una represe
 
 CowVision, la aplicación web que usa el Modelo 5 para estimar el BCS a partir de fotos tomadas con el celular, está en producción en [cowvision.bixku.online](https://cowvision.bixku.online). Su código y los pasos para desplegarla (web en Vercel y modelo en AWS) están en el repositorio [AIPorDefinir/cowvision](https://github.com/AIPorDefinir/cowvision), que reemplaza al repositorio archivado [aitutsipink-app](https://github.com/AIPorDefinir/aitutsipink-app). Los pesos del modelo se bajan aparte al desplegar.
 
-La entrega final está en el [Reporte Final Green Frontier](reports/11-deployment/reporte-final-green-frontier.pdf), con sus fuentes en [src/reports/06-deployment/reporte-final-green-frontier/](src/reports/06-deployment/reporte-final-green-frontier/).
+La entrega final está en [reports/11-deployment/](reports/11-deployment/), con sus fuentes en [src/reports/06-deployment/](src/reports/06-deployment/).
 
 ## Módulo de Big Data
 
